@@ -1,0 +1,12 @@
+# Rahasia: jangan pernah masuk Git
+.env
+.env.*
+*.env
+!.env.example
+cookies.txt
+
+__pycache__/
+*.pyc
+.venv/
+venv/
+auth.caddy

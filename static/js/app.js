@@ -1,0 +1,421 @@
+const $ = id => document.getElementById(id);
+const Q = { mp3: [['128', '128 kbps'], ['192', '192 kbps'], ['320', '320 kbps']], mp4: [['360', '360p'], ['720', '720p'], ['1080', '1080p']] };
+let format = 'mp3', quality = '192', timer;
+
+function choices(box, list, current, pick) {
+  box.replaceChildren(...list.map(([value, label]) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = label;
+    b.setAttribute('aria-pressed', value === current);
+    b.onclick = () => pick(value);
+    return b;
+  }));
+}
+function render() {
+  document.body.className = format;
+  choices($('formats'), [['mp3', 'MP3 audio'], ['mp4', 'MP4 video']], format, v => {
+    format = v; quality = v === 'mp3' ? '192' : '720'; render();
+  });
+  choices($('qualities'), Q[format], quality, v => { quality = v; render(); });
+  $('go').textContent = 'Generate ' + format.toUpperCase();
+}
+async function api(path, options) {
+  const res = await fetch(path, options);
+  const data = await res.json().catch(() => ({
+    error: res.status === 413 ? 'File terlalu besar untuk server.' : `Server bermasalah (${res.status}). Coba lagi.`
+  }));
+  if (!res.ok || data.status === 'error') throw new Error(data.error);
+  return data;
+}
+function preview() {
+  clearTimeout(timer);
+  $('preview').hidden = true;
+  $('preview-message').textContent = '';
+  const url = $('url').value.trim();
+  if (!url) return;
+  timer = setTimeout(async () => {
+    try {
+      const d = await api('/api/info?url=' + encodeURIComponent(url));
+      if (url !== $('url').value.trim()) return;
+      $('thumb').src = d.thumb; $('title').textContent = d.title; $('author').textContent = d.author;
+      $('preview').hidden = false;
+    } catch (e) {
+      if (url === $('url').value.trim()) $('preview-message').textContent = e.message;
+    }
+  }, 400);
+}
+function setUrl(text) { $('url').value = text; preview(); }
+$('url').oninput = preview;
+async function tempelLink(input, pesan, isi = teks => { input.value = teks; }) {
+  let teks;
+  try { teks = (await navigator.clipboard.readText()).trim(); }
+  catch { teks = ''; }
+  if (input.disabled) return;
+  if (pesan.hasAttribute('role')) pesan.hidden = !!teks;
+  pesan.textContent = teks ? '' : 'Tempel manual di kolom link (Ctrl+V atau ⌘V).';
+  if (teks) isi(teks);
+  else input.focus();
+}
+$('paste').onclick = () => tempelLink($('url'), $('preview-message'), setUrl);
+const panel = $('panel');
+panel.ondragover = e => { e.preventDefault(); panel.classList.add('drag'); };
+panel.ondragleave = () => panel.classList.remove('drag');
+panel.ondrop = e => { e.preventDefault(); panel.classList.remove('drag'); setUrl(e.dataTransfer.getData('text')); };
+
+function notify(message, error = false) {
+  $('notice').classList.toggle('error', error);
+  $('notice').textContent = message;
+}
+
+// Meteran gelombang. percent = null berarti lamanya belum bisa diukur.
+function meter(box, { title, percent = null, info = '' }) {
+  let m = box.querySelector('.meter');
+  if (!m) {
+    m = Object.assign(document.createElement('div'), { className: 'meter' });
+    m.innerHTML = '<output aria-hidden="true"></output><div class="wave" role="progressbar" aria-valuemin="0" aria-valuemax="100">'
+      + Array.from({ length: 40 }, (_, i) => `<i style="--i:${i};height:${30 + Math.abs(Math.sin(i * .7) * Math.cos(i * .23)) * 70}%"></i>`).join('')
+      + '</div><p></p><small></small>';
+    box.replaceChildren(m);
+  }
+  const wave = m.querySelector('.wave'), pasti = percent !== null;
+  wave.classList.toggle('scan', !pasti);
+  wave.setAttribute('aria-label', title);
+  if (pasti) wave.setAttribute('aria-valuenow', percent);
+  else wave.removeAttribute('aria-valuenow');
+  [...wave.children].forEach((bar, i) => bar.classList.toggle('on', pasti && i < percent * .4));
+  m.querySelector('output').textContent = pasti ? percent + '%' : '';
+  if (m.querySelector('p').textContent !== title) m.querySelector('p').textContent = title;
+  m.querySelector('small').textContent = info;
+  return m;
+}
+const working = (title, percent, info) => meter($('status'), { title, percent, info });
+
+const sisaWaktu = detik => detik >= 1 ? `Perkiraan selesai ${formatDurasi(detik)} lagi` : 'Sebentar lagi selesai…';
+// Taksir sisa waktu dari laju progres. Progres yang mundur berarti tahap baru, jadi hitung ulang.
+function penaksir() {
+  let t0, p0, akhir;
+  return p => {
+    const kini = performance.now();
+    if (t0 === undefined || p < akhir) { t0 = kini; p0 = p; }
+    akhir = p;
+    const lewat = (kini - t0) / 1000;
+    return p > p0 && lewat >= 2 ? sisaWaktu((100 - p) * lewat / (p - p0)) : 'Menghitung perkiraan waktu…';
+  };
+}
+// Seperti api(), tapi memakai XHR supaya progres unggah bisa dibaca
+function kirimFile(path, body, progres) {
+  return new Promise((ok, gagal) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', path);
+    x.upload.onprogress = e => { if (e.lengthComputable) progres(Math.floor(e.loaded / e.total * 100)); };
+    x.onload = () => {
+      let data;
+      try { data = JSON.parse(x.responseText); }
+      catch { data = { error: x.status === 413 ? 'File terlalu besar untuk server.' : `Server bermasalah (${x.status}). Coba lagi.` }; }
+      if (x.status >= 200 && x.status < 300) ok(data);
+      else gagal(new Error(data.error));
+    };
+    x.onerror = () => gagal(new Error('Unggahan gagal. Cek koneksi lalu coba lagi.'));
+    x.send(body);
+  });
+}
+$('go').onclick = async () => {
+  $('go').disabled = true;
+  notify('');
+  $('status').textContent = '';
+  working('Menghubungi YouTube…', 0);
+  try {
+    const { id } = await api('/api/generate', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: $('url').value, format, quality })
+    });
+    let job, targetProses;
+    const taksir = penaksir();
+    do {
+      await new Promise(r => setTimeout(r, 800));
+      job = await api('/api/status/' + id);
+      if (job.status === 'downloading')
+        working(job.attempt > 1 ? 'Mencoba jalur cadangan…' : 'Mengunduh dari YouTube…', job.progress, taksir(job.progress));
+      if (job.status === 'processing') {
+        targetProses ??= performance.now() + (job.estimasi || 0) * 1000;
+        working('Mengonversi file…', null, sisaWaktu((targetProses - performance.now()) / 1000));
+      }
+    } while (job.status !== 'done');
+    const name = document.createElement('p');
+    name.textContent = `${job.filename} (${(job.size / 1048576).toFixed(1)} MB)`;
+    const unduh = Object.assign(document.createElement('a'), { className: 'dl', href: '/api/download/' + id, download: job.filename, textContent: 'Unduh file' });
+    $('status').replaceChildren(name, unduh);
+    notify('Generate berhasil! File siap diunduh.');
+  } catch (e) {
+    $('status').textContent = e.message || 'Server tidak merespons. Coba lagi.';
+  }
+  $('go').disabled = false;
+};
+const JENIS = {
+  perbincangan: 'Perbincangan', tutorial: 'Tutorial', edukasi: 'Edukasi',
+  musik: 'Musik', film: 'Film', lainnya: 'Rangkuman media'
+};
+const el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+const formatDurasi = detik => {
+  if (detik < 1) return 'kurang dari 1 detik';
+  const total = Math.round(detik);
+  const jam = Math.floor(total / 3600), menit = Math.floor(total / 60) % 60;
+  if (jam) return `${jam} jam ${menit} menit`;
+  return menit ? `${menit} menit ${total % 60} detik` : `${total} detik`;
+};
+function pilihTab(aktif) {
+  for (const [tab, isi] of [['generate', 'panel'], ['summary', 'summary-panel'], ['compress', 'compress-panel']]) {
+    $(isi).hidden = tab !== aktif;
+    $('tab-' + tab).setAttribute('aria-pressed', tab === aktif);
+  }
+}
+for (const tab of ['generate', 'summary', 'compress']) $('tab-' + tab).onclick = () => pilihTab(tab);
+
+const sumber = $('summary-source'), link = $('summary-url'), unggah = $('summary-file');
+const tempelRangkuman = $('summary-paste'), pesanTempel = $('summary-paste-message');
+tempelRangkuman.onclick = () => tempelLink(link, pesanTempel);
+link.oninput = () => { pesanTempel.textContent = ''; pesanTempel.hidden = true; };
+function pilihSumber(sibuk = false) {
+  const file = sumber.value === 'file';
+  $('summary-url-field').hidden = file;
+  $('summary-file-field').hidden = !file;
+  link.required = !file;
+  unggah.required = file;
+  tempelRangkuman.disabled = link.disabled = sibuk || file;
+  unggah.disabled = sibuk || !file;
+  sumber.disabled = $('sum').disabled = sibuk;
+}
+sumber.onchange = () => { pilihSumber(); $('summary').textContent = ''; };
+pilihSumber();
+
+$('summary-form').onsubmit = async e => {
+  e.preventDefault();
+  const pakaiFile = sumber.value === 'file';
+  const options = { method: 'POST' };
+  if (pakaiFile) {
+    options.body = new FormData();
+    options.body.append('file', unggah.files[0]);
+  } else {
+    options.headers = { 'Content-Type': 'application/json' };
+    options.body = JSON.stringify({ url: link.value.trim() });
+  }
+  pilihSumber(true);
+  const mulai = performance.now();
+  const waktu = el('span', '0 detik');
+  waktu.setAttribute('aria-hidden', 'true');
+  const layar = Object.assign(document.createElement('div'), { className: 'meter' });
+  const angka = el('output', '');
+  angka.append(waktu);
+  layar.append(angka, el('p', pakaiFile ? 'Mengunggah dan merangkum…' : 'Gemini sedang menonton dan mendengarkan…'));
+  layar.insertAdjacentHTML('beforeend', '<div class="kerangka" aria-hidden="true"><i></i><i></i><i></i></div>');
+  // Gemini tidak melapor progres: taksir dari rata-rata rangkuman sebelumnya di browser ini
+  const kunci = 'faktor-rangkum-' + sumber.value;
+  const dasar = pakaiFile ? 30 + unggah.files[0].size / 1048576 * 1.5 : 90; // detik
+  let faktor = 1;
+  try { faktor = Number(localStorage.getItem(kunci)) || 1; } catch {}
+  const rata = dasar * faktor;
+  let mulaiProses = pakaiFile ? null : mulai; // file: dihitung setelah unggahan selesai
+  const taksiran = el('small', pakaiFile ? 'Menghitung perkiraan waktu…' : sisaWaktu(rata));
+  layar.querySelector('p').after(taksiran);
+  $('summary').replaceChildren(layar);
+  const penghitung = setInterval(() => {
+    const lewat = (performance.now() - mulai) / 1000;
+    waktu.textContent = formatDurasi(Math.floor(lewat));
+    if (mulaiProses === null) return;
+    const proses = (performance.now() - mulaiProses) / 1000;
+    taksiran.textContent = proses < rata ? sisaWaktu(rata - proses) : 'Lebih lama dari perkiraan, masih diproses…';
+  }, 1000);
+  try {
+    const taksirUnggah = penaksir();
+    const d = pakaiFile ? await kirimFile('/api/summary', options.body, p => {
+      if (p < 100) taksiran.textContent = `Mengunggah… ${p}%. ${taksirUnggah(p)}`;
+      else { mulaiProses = performance.now(); taksiran.textContent = sisaWaktu(rata); }
+    }) : await api('/api/summary', options);
+    if (!d.cached) try { localStorage.setItem(kunci, (faktor + d.duration_seconds / dasar) / 2); } catch {}
+    const durasi = formatDurasi(d.duration_seconds);
+    const info = d.cached ? `Dari cache · Waktu pembuatan awal: ${durasi}` : `Waktu merangkum: ${durasi}`;
+    const hasil = el('article', '');
+    hasil.className = 'summary-result';
+    const jenis = JENIS[d.jenis] || JENIS.lainnya;
+    hasil.append(el('h2', d.judul || jenis), el('small', `${jenis} · ${info}`));
+
+    function bagian(judul, ...isi) {
+      const section = el('section', '');
+      section.append(el('h3', judul), ...isi);
+      hasil.append(section);
+    }
+
+    function butir(judul, daftar) {
+      if (!daftar?.length) return;
+      const list = el('ul', '');
+      list.append(...daftar.map(teks => el('li', teks)));
+      bagian(judul, list);
+    }
+
+    function rincian(judul, daftar, kronologis = false) {
+      if (!daftar?.length) return;
+      const list = el(kronologis ? 'ol' : 'ul', '');
+      list.className = 'summary-details';
+      for (const item of daftar) {
+        const li = el('li', '');
+        const label = item.waktu ? `${item.waktu} · ${item.judul}` : item.judul;
+        li.append(el('h4', label), el('p', item.uraian));
+        list.append(li);
+      }
+      bagian(judul, ...(daftar.some(item => item.waktu)
+        ? [el('small', 'Penanda waktu merupakan perkiraan.')] : []), list);
+    }
+
+    bagian('Gambaran umum', el('p', d.ringkasan));
+    butir('Poin penting', d.poin);
+    rincian('Urutan segmen', d.segmen, true);
+    rincian('Pembahasan topik', d.topik);
+    if (d.kesimpulan) bagian('Kesimpulan', el('p', d.kesimpulan));
+    butir('Catatan keterbatasan', d.catatan);
+    $('summary').replaceChildren(hasil);
+  } catch (e) {
+    $('summary').textContent = e.message || 'Rangkuman gagal. Coba lagi.';
+  } finally {
+    clearInterval(penghitung);
+    pilihSumber();
+  }
+};
+const berkas = $('compress-file'), target = $('compress-target');
+const mb = byte => (byte / 1048576).toFixed(1);
+const geser = $('compress-range'), bars = $('bars');
+bars.append(...Array.from({ length: 40 }, (_, i) => {
+  const bar = document.createElement('i');
+  bar.style.height = `${30 + Math.abs(Math.sin(i * .7) * Math.cos(i * .23)) * 70}%`;
+  return bar;
+}));
+function segarkan() {
+  const f = berkas.files[0], asli = f ? f.size / 1048576 : 0;
+  const nilai = Number(target.value);
+  const bagian = asli ? (geser.value - geser.min) / (geser.max - geser.min || 1) : .5;
+  [...bars.children].forEach((bar, i) => bar.classList.toggle('on', i / bars.children.length < bagian));
+  geser.setAttribute('aria-valuetext', `${geser.value} MB`);
+  $('hemat').textContent = !asli ? 'Pilih file untuk mengaktifkan penggeser.'
+    : !nilai ? 'Geser atau ketik ukuran yang kamu mau.'
+    : nilai >= asli ? 'Target harus lebih kecil dari ukuran asli.'
+    : `${mb(f.size)} MB menjadi maksimal ${nilai} MB, hemat sekitar ${Math.round((1 - nilai / asli) * 100)}%.`;
+  for (const b of $('compress-presets').children)
+    b.setAttribute('aria-pressed', !!asli && nilai === persen(asli, b.dataset.persen));
+}
+const persen = (asli, p) => Math.max(0.1, Math.floor(asli * p / 10) / 10);
+function atur(nilai) { target.value = geser.value = nilai; segarkan(); }
+geser.oninput = () => { target.value = geser.value; segarkan(); };
+target.oninput = () => { if (target.value) geser.value = target.value; segarkan(); };
+berkas.onchange = () => {
+  const f = berkas.files[0];
+  geser.disabled = !f;
+  $('compress-result').textContent = '';
+  if (!f) { target.value = ''; return segarkan(); }
+  geser.max = Math.max(0.1, Math.floor(f.size / 1048576 * 10 - 1) / 10);
+  atur(persen(f.size / 1048576, 50));
+};
+for (const b of $('compress-presets').children) b.onclick = () => {
+  const f = berkas.files[0];
+  if (f) atur(persen(f.size / 1048576, b.dataset.persen));
+  else $('compress-result').textContent = 'Pilih file dulu.';
+};
+$('compress-form').onsubmit = async e => {
+  e.preventDefault();
+  const body = new FormData();
+  body.append('file', berkas.files[0]);
+  body.append('target_mb', target.value);
+  const kontrol = [...$('compress-form').elements];
+  kontrol.forEach(k => k.disabled = true);
+  const hasil = $('compress-result');
+  hasil.textContent = 'Mengunggah…';
+  try {
+    const taksirUnggah = penaksir();
+    const { id } = await kirimFile('/api/compress', body, p => {
+      hasil.textContent = p < 100 ? `Mengunggah… ${p}%. ${taksirUnggah(p)}` : 'Menyiapkan file…';
+    });
+    const taksir = penaksir();
+    let job;
+    do {
+      await new Promise(r => setTimeout(r, 800));
+      job = await api('/api/status/' + id);
+      if (!hasil.querySelector('.ring')) hasil.replaceChildren(el('div', ''), el('p', 'Mengompres…'), el('small', ''));
+      const ring = hasil.firstChild;
+      ring.className = 'ring';
+      ring.style.setProperty('--p', job.progress);
+      ring.dataset.label = job.progress + '%';
+      hasil.lastChild.textContent = taksir(job.progress);
+      hasil.children[1].textContent = job.attempt > 1
+        ? 'Hasil tadi masih melebihi target, jadi dikompres ulang…' : 'Mengompres…';
+    } while (job.status !== 'done');
+    const unduh = Object.assign(el('a', 'Unduh file'), { className: 'dl', href: '/api/download/' + id, download: job.filename });
+    hasil.replaceChildren(el('p', `${job.filename} (${mb(job.size)} MB)`), unduh);
+  } catch (err) {
+    hasil.textContent = err.message || 'Kompres gagal. Coba lagi.';
+  } finally {
+    kontrol.forEach(k => k.disabled = false);
+  }
+};
+// Area seret file: tampilkan nama dan ukuran file terpilih
+for (const id of ['summary-file', 'compress-file']) {
+  const input = $(id);
+  input.addEventListener('change', () => {
+    const f = input.files[0];
+    $(id + '-name').textContent = f ? f.name : 'Seret file ke sini';
+    $(id + '-meta').textContent = f ? `${mb(f.size)} MB, klik untuk mengganti` : 'atau klik untuk memilih';
+    input.parentElement.classList.toggle('terisi', !!f);
+  });
+  for (const ev of ['dragenter', 'dragleave', 'drop'])
+    input.addEventListener(ev, () => input.parentElement.classList.toggle('drag', ev === 'dragenter'));
+}
+// File yang jatuh di luar area jangan sampai membuka halaman baru
+for (const ev of ['dragover', 'drop'])
+  window.addEventListener(ev, e => { if (e.target.type !== 'file' && e.dataTransfer.types.includes('Files')) e.preventDefault(); });
+
+// Dropdown kustom di atas <select> asli
+function dropdown(select) {
+  const box = Object.assign(document.createElement('div'), { className: 'dd' });
+  const tombol = Object.assign(el('button', ''), { type: 'button', id: select.id + '-btn' });
+  const menu = Object.assign(document.createElement('div'), { className: 'menu', hidden: true });
+  tombol.setAttribute('aria-expanded', false);
+  const buka = v => { menu.hidden = !v; tombol.setAttribute('aria-expanded', v); };
+  const tampil = () => {
+    tombol.textContent = select.selectedOptions[0].textContent;
+    [...menu.children].forEach((b, i) => b.setAttribute('aria-pressed', i === select.selectedIndex));
+  };
+  menu.append(...[...select.options].map(o => {
+    const b = Object.assign(el('button', o.textContent), { type: 'button' });
+    b.onclick = () => { select.value = o.value; select.dispatchEvent(new Event('change')); tampil(); buka(false); tombol.focus(); };
+    return b;
+  }));
+  tombol.onclick = () => { buka(menu.hidden); if (!menu.hidden) menu.children[select.selectedIndex].focus(); };
+  box.onkeydown = e => {
+    if (e.key === 'Escape') { buka(false); tombol.focus(); }
+    const langkah = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (!langkah) return;
+    e.preventDefault();
+    buka(true);
+    const n = menu.children.length, i = [...menu.children].indexOf(document.activeElement);
+    menu.children[i < 0 ? select.selectedIndex : (i + langkah + n) % n].focus();
+  };
+  box.onfocusout = e => { if (!box.contains(e.relatedTarget)) buka(false); };
+  new MutationObserver(() => tombol.disabled = select.disabled).observe(select, { attributeFilter: ['disabled'] });
+  box.append(tombol, menu);
+  select.hidden = true;
+  select.after(box);
+  select.labels[0].htmlFor = tombol.id;
+  tampil();
+}
+dropdown(sumber);
+render();
+
+// Perkiraan kuota Gemini, diperbarui saat tab dibuka dan berkala
+async function muatKuota() {
+  try {
+    const k = await (await fetch('/api/kuota')).json();
+    document.getElementById('kuota').textContent = k.batas
+      ? `Sisa request hari ini (perkiraan lokal): ${k.sisa} dari ${k.batas} · ${k.model}`
+      : `Permintaan hari ini: ${k.terpakai} · ${k.model}`;
+  } catch {}
+}
+muatKuota();
+document.getElementById('tab-summary').addEventListener('click', muatKuota);
+setInterval(muatKuota, 15000);

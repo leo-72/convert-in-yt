@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="id">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Convert-in YT</title>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+  <main>
+    <h1>Convert-in YT</h1>
+    <nav class="group tabs" aria-label="Fitur"><i class="glider" aria-hidden="true"></i>
+      <button id="tab-generate" type="button" aria-pressed="true" aria-controls="panel">Generate</button>
+      <button id="tab-summary" type="button" aria-pressed="false" aria-controls="summary-panel">Rangkum Video</button>
+      <button id="tab-compress" type="button" aria-pressed="false" aria-controls="compress-panel">Kompres</button>
+    </nav>
+    <section class="panel" id="panel" aria-labelledby="tab-generate">
+      <div class="row">
+        <input id="url" type="url" aria-label="Link YouTube" placeholder="Tempel atau seret link YouTube">
+        <button id="paste" type="button">Tempel</button>
+      </div>
+      <div id="preview" hidden><img id="thumb" alt="">
+        <div><strong id="title"></strong><small id="author"></small></div>
+      </div>
+      <div id="preview-message" aria-live="polite"></div>
+      <div class="group" id="formats"></div>
+      <div class="group" id="qualities"></div>
+      <button class="go" id="go">Generate MP3</button>
+      <div id="status" aria-live="polite"></div>
+      <div id="notice" role="status" aria-atomic="true"></div>
+    </section>
+    <section class="panel" id="summary-panel" aria-labelledby="tab-summary" hidden>
+      <p id="kuota" aria-live="polite"></p>
+      <form id="summary-form" class="summary-form">
+        <label for="summary-source">Sumber rangkuman</label>
+        <select id="summary-source">
+          <option value="url">Link YouTube</option>
+          <option value="file">Unggah audio atau video</option>
+        </select>
+        <div id="summary-url-field">
+          <label for="summary-url">Link YouTube publik</label>
+          <div class="row">
+            <input id="summary-url" type="url" placeholder="https://youtu.be/…" aria-describedby="summary-paste-message" required>
+            <button id="summary-paste" type="button">Tempel</button>
+          </div>
+          <small id="summary-paste-message" role="status" hidden></small>
+        </div>
+        <div id="summary-file-field" hidden>
+          <label for="summary-file">File audio atau video</label>
+          <div class="drop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+          <strong id="summary-file-name">Seret file ke sini</strong><span id="summary-file-meta">atau klik untuk memilih</span>
+          <input id="summary-file" type="file" accept="{{ media_extensions }}" aria-describedby="upload-help" disabled></div>
+          <small id="upload-help">Contoh: MP3, WAV, MP4, MOV, WebM, dan AVI. Maksimal {{ max_upload_mb }} MB. File dikirim ke Gemini.</small>
+        </div>
+        <button class="go" id="sum" type="submit">Rangkum</button>
+      </form>
+      <div id="summary" role="status"></div>
+    </section>
+    <section class="panel" id="compress-panel" aria-labelledby="tab-compress" hidden>
+      <form id="compress-form" class="summary-form">
+        <label for="compress-file">File audio atau video</label>
+        <div class="drop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+          <strong id="compress-file-name">Seret file ke sini</strong><span id="compress-file-meta">atau klik untuk memilih</span>
+          <input id="compress-file" type="file" accept="{{ compress_extensions }}" required></div>
+        <small id="compress-info">Maksimal {{ max_compress_mb }} MB. Diproses oleh server aplikasi ini.</small>
+        <small>Format audio: {{ format_audio }} (hasil MP3).<br>Format video: {{ format_video }} (hasil MP4).</small>
+        <div class="size">
+          <label for="compress-target">Ukuran hasil maksimal</label>
+          <span class="angka"><input id="compress-target" type="number" min="0.1" step="0.1" placeholder="0" required> MB</span>
+        </div>
+        <div class="fader">
+          <div class="bars" id="bars" aria-hidden="true"></div>
+          <input id="compress-range" type="range" min="0.1" max="100" step="0.1" value="50" aria-label="Geser ukuran hasil (MB)" disabled>
+        </div>
+        <small id="hemat" aria-live="polite">Pilih file untuk mengaktifkan penggeser.</small>
+        <div class="group" id="compress-presets">
+          <button type="button" data-persen="25">25%</button>
+          <button type="button" data-persen="50">50%</button>
+          <button type="button" data-persen="75">75%</button>
+        </div>
+        <button class="go" id="compress-go" type="submit">Kompres</button>
+      </form>
+      <div id="compress-result" role="status"></div>
+    </section>
+  </main>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+
+</html>

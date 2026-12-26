@@ -1,0 +1,6 @@
+# HTTPS otomatis (Let's Encrypt)
+{$DOMAIN} {
+	import /etc/caddy/auth.caddy
+	encode gzip
+	reverse_proxy app:8000
+}

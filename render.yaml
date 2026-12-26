@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: convertin-yt
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile.vercel
+    envVars:
+      - key: BATAS_UNGGAH_MB
+        value: "12"
