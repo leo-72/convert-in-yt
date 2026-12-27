@@ -66,7 +66,7 @@ def safe_name(title):
     return name[:150] or "video"
 
 # None = bawaan yt-dlp; sisanya cadangan kalau YouTube membalas 403
-CLIENTS = [None, ["android"], ["visionos", "web_embedded", "mweb"]]
+CLIENTS = [None, None, None, ["android"], ["visionos", "web_embedded", "mweb"]]
 QUALITY = {"mp3": ("128", "192", "320"), "mp4": ("360", "720", "1080")}
 
 # Opsional, untuk server yang IP-nya diblokir YouTube
