@@ -11,11 +11,10 @@ from kompres import MB, GagalKompres, kompres
 from urllib.request import urlopen
 
 app = Flask(__name__)
-MAX_UPLOAD = 12 * 1024 * 1024  # Base64 + JSON tetap di bawah batas inline 20 MB Gemini.
+MAX_UPLOAD = 60 * 1024 * 1024  # batas unggah rangkuman; dikirim lewat Gemini Files API
 app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD + 64 * 1024
 MAX_COMPRESS = int(os.environ.get("MAKS_KOMPRES_MB") or 1024) * MB  # batas unggah kompres
 MAKS_PROSES = int(os.environ.get("MAKS_PROSES") or 2)  # unduh/kompres bersamaan
-MAKS_DURASI = int(os.environ.get("MAKS_DURASI_MENIT") or 60)  # 0 = tanpa batas; hemat kuota proxy
 MAKS_ANTREAN = int(os.environ.get("MAKS_ANTREAN") or 50)  # yang boleh menunggu giliran
 slot = threading.BoundedSemaphore(MAKS_PROSES + MAKS_ANTREAN)  # berjalan + menunggu
 tugas = queue.Queue()
@@ -92,8 +91,6 @@ def proxy_sesi():
 def saring(info, *, incomplete=False):
     if info.get("is_live"):
         raise VideoDitolak("Siaran langsung belum bisa diunduh.")
-    if MAKS_DURASI and (info.get("duration") or 0) > MAKS_DURASI * 60:
-        raise VideoDitolak(f"Video terlalu panjang. Maksimal {MAKS_DURASI} menit.")
 
 def alasan_gagal(e):
     teks = str(e).lower()
@@ -125,11 +122,13 @@ def convert(job_id, vid, fmt, quality):
             p = p * 90 if hanya_gambar else 90 + p * 10 if hanya_suara else p * 100
             job.update(status="downloading", progress=max(job["progress"], int(p)))
         elif d["status"] == "finished" and not hanya_gambar:
-            job.update(status="processing", progress=100)
+            # FFmpeg tidak melapor progres di sini: taksir kasar dari durasi video
+            estimasi = (info.get("duration") or 0) / (30 if fmt == "mp3" else 150)
+            job.update(status="processing", progress=100, estimasi=estimasi)
 
     opts = {"outtmpl": str(folder / "%(id)s.%(ext)s"), "noplaylist": True,
             "quiet": True, "progress_hooks": [progress], "match_filter": saring,
-            "socket_timeout": 30, "concurrent_fragment_downloads": 4,}
+            "socket_timeout": 30, "concurrent_fragment_downloads": 4}
     if fmt == "mp3":
         opts["format"] = "bestaudio/best"
         opts["postprocessors"] = [{"key": "FFmpegExtractAudio",
@@ -157,7 +156,7 @@ def convert(job_id, vid, fmt, quality):
             if not path.exists():
                 raise FileNotFoundError("File hasil tidak ditemukan")
             (folder / "cookies.txt").unlink(missing_ok=True)
-            job.update(status="done", progress=100, path=path,
+            job.update(status="done", progress=100, path=path, created=time.time(),
                        filename=f"{safe_name(info['title'])}.{fmt}",
                        size=path.stat().st_size)
             return
@@ -224,7 +223,11 @@ def sehat():
 
 @app.get("/")
 def index():
+    audio = [t for t in MEDIA_TYPES if MEDIA_TYPES[t].startswith("audio/")] + [".m4a", ".opus"]
+    video = [t for t in MEDIA_TYPES if t not in audio] + [".mkv"]
+    nama_format = lambda daftar: ", ".join(t[1:].upper() for t in daftar)
     return render_template("index.html", media_extensions=",".join(MEDIA_TYPES),
+                           format_audio=nama_format(audio), format_video=nama_format(video),
                            compress_extensions=",".join(COMPRESS_TYPES),
                            max_compress_mb=MAX_COMPRESS // MB,
                            max_upload_mb=MAX_UPLOAD // (1024 * 1024))
@@ -252,17 +255,20 @@ def summary():
         mime = MEDIA_TYPES.get(Path(berkas.filename).suffix.lower())
         if not mime:
             return jsonify(error="Format file ini belum didukung."), 415
-        isi = berkas.read(MAX_UPLOAD + 1)
-        if len(isi) > MAX_UPLOAD:
-            return upload_terlalu_besar(None)
-        if not isi:
-            return jsonify(error="File kosong."), 400
-        mulai = time.perf_counter()
-        try:
-            hasil = rangkum_file(isi, mime)
-        except GagalRangkum as e:
-            app.logger.error("Rangkuman file gagal: %s (%s)", e, e.__cause__)
-            return jsonify(error=str(e)), 502
+        with tempfile.TemporaryDirectory() as folder:  # lewat disk, supaya hemat RAM
+            sumber = Path(folder) / "sumber"
+            berkas.save(sumber)
+            ukuran = sumber.stat().st_size
+            if ukuran > MAX_UPLOAD:
+                return upload_terlalu_besar(None)
+            if not ukuran:
+                return jsonify(error="File kosong."), 400
+            mulai = time.perf_counter()
+            try:
+                hasil = rangkum_file(sumber, mime)
+            except GagalRangkum as e:
+                app.logger.error("Rangkuman file gagal: %s (%s)", e, e.__cause__)
+                return jsonify(error=str(e)), 502
         return jsonify(**hasil, duration_seconds=round(time.perf_counter() - mulai, 2), cached=False)
     data = request.get_json(silent=True) or {}
     if not isinstance(data, dict):

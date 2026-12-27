@@ -68,13 +68,13 @@ function notify(message, error = false) {
 }
 
 // Meteran gelombang. percent = null berarti lamanya belum bisa diukur.
-function meter(box, { title, percent = null }) {
+function meter(box, { title, percent = null, info = '' }) {
   let m = box.querySelector('.meter');
   if (!m) {
     m = Object.assign(document.createElement('div'), { className: 'meter' });
     m.innerHTML = '<output aria-hidden="true"></output><div class="wave" role="progressbar" aria-valuemin="0" aria-valuemax="100">'
       + Array.from({ length: 40 }, (_, i) => `<i style="--i:${i};height:${30 + Math.abs(Math.sin(i * .7) * Math.cos(i * .23)) * 70}%"></i>`).join('')
-      + '</div><p></p>';
+      + '</div><p></p><small></small>';
     box.replaceChildren(m);
   }
   const wave = m.querySelector('.wave'), pasti = percent !== null;
@@ -85,9 +85,40 @@ function meter(box, { title, percent = null }) {
   [...wave.children].forEach((bar, i) => bar.classList.toggle('on', pasti && i < percent * .4));
   m.querySelector('output').textContent = pasti ? percent + '%' : '';
   if (m.querySelector('p').textContent !== title) m.querySelector('p').textContent = title;
+  m.querySelector('small').textContent = info;
   return m;
 }
-const working = (title, percent) => meter($('status'), { title, percent });
+const working = (title, percent, info) => meter($('status'), { title, percent, info });
+
+const sisaWaktu = detik => detik >= 1 ? `Perkiraan selesai ${formatDurasi(detik)} lagi` : 'Sebentar lagi selesai…';
+// Taksir sisa waktu dari laju progres. Progres yang mundur berarti tahap baru, jadi hitung ulang.
+function penaksir() {
+  let t0, p0, akhir;
+  return p => {
+    const kini = performance.now();
+    if (t0 === undefined || p < akhir) { t0 = kini; p0 = p; }
+    akhir = p;
+    const lewat = (kini - t0) / 1000;
+    return p > p0 && lewat >= 2 ? sisaWaktu((100 - p) * lewat / (p - p0)) : 'Menghitung perkiraan waktu…';
+  };
+}
+// Seperti api(), tapi memakai XHR supaya progres unggah bisa dibaca
+function kirimFile(path, body, progres) {
+  return new Promise((ok, gagal) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', path);
+    x.upload.onprogress = e => { if (e.lengthComputable) progres(Math.floor(e.loaded / e.total * 100)); };
+    x.onload = () => {
+      let data;
+      try { data = JSON.parse(x.responseText); }
+      catch { data = { error: x.status === 413 ? 'File terlalu besar untuk server.' : `Server bermasalah (${x.status}). Coba lagi.` }; }
+      if (x.status >= 200 && x.status < 300) ok(data);
+      else gagal(new Error(data.error));
+    };
+    x.onerror = () => gagal(new Error('Unggahan gagal. Cek koneksi lalu coba lagi.'));
+    x.send(body);
+  });
+}
 $('go').onclick = async () => {
   $('go').disabled = true;
   notify('');
@@ -98,14 +129,18 @@ $('go').onclick = async () => {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url: $('url').value, format, quality })
     });
-    let job;
+    let job, targetProses;
+    const taksir = penaksir();
     do {
       await new Promise(r => setTimeout(r, 800));
       job = await api('/api/status/' + id);
       if (job.status === 'downloading')
-        working(job.attempt > 1 ? 'Mencoba jalur cadangan…' : 'Mengunduh dari YouTube…', job.progress);
-      if (job.status === 'processing') working('Mengonversi file…');
+        working(job.attempt > 1 ? 'Mencoba jalur cadangan…' : 'Mengunduh dari YouTube…', job.progress, taksir(job.progress));
       if (job.status === 'queued') working(`Menunggu giliran (posisi ${job.posisi})…`);
+      if (job.status === 'processing') {
+        targetProses ??= performance.now() + (job.estimasi || 0) * 1000;
+        working('Mengonversi file…', null, sisaWaktu((targetProses - performance.now()) / 1000));
+      }
     } while (job.status !== 'done');
     const name = document.createElement('p');
     name.textContent = `${job.filename} (${(job.size / 1048576).toFixed(1)} MB)`;
@@ -125,7 +160,8 @@ const el = (tag, text) => Object.assign(document.createElement(tag), { textConte
 const formatDurasi = detik => {
   if (detik < 1) return 'kurang dari 1 detik';
   const total = Math.round(detik);
-  const menit = Math.floor(total / 60);
+  const jam = Math.floor(total / 3600), menit = Math.floor(total / 60) % 60;
+  if (jam) return `${jam} jam ${menit} menit`;
   return menit ? `${menit} menit ${total % 60} detik` : `${total} detik`;
 };
 function pilihTab(aktif) {
@@ -173,12 +209,30 @@ $('summary-form').onsubmit = async e => {
   angka.append(waktu);
   layar.append(angka, el('p', pakaiFile ? 'Mengunggah dan merangkum…' : 'Gemini sedang menonton dan mendengarkan…'));
   layar.insertAdjacentHTML('beforeend', '<div class="kerangka" aria-hidden="true"><i></i><i></i><i></i></div>');
+  // Gemini tidak melapor progres: taksir dari rata-rata rangkuman sebelumnya di browser ini
+  const kunci = 'faktor-rangkum-' + sumber.value;
+  const dasar = pakaiFile ? 30 + unggah.files[0].size / 1048576 * 1.5 : 90; // detik
+  let faktor = 1;
+  try { faktor = Number(localStorage.getItem(kunci)) || 1; } catch {}
+  const rata = dasar * faktor;
+  let mulaiProses = pakaiFile ? null : mulai; // file: dihitung setelah unggahan selesai
+  const taksiran = el('small', pakaiFile ? 'Menghitung perkiraan waktu…' : sisaWaktu(rata));
+  layar.querySelector('p').after(taksiran);
   $('summary').replaceChildren(layar);
   const penghitung = setInterval(() => {
-    waktu.textContent = formatDurasi(Math.floor((performance.now() - mulai) / 1000));
+    const lewat = (performance.now() - mulai) / 1000;
+    waktu.textContent = formatDurasi(Math.floor(lewat));
+    if (mulaiProses === null) return;
+    const proses = (performance.now() - mulaiProses) / 1000;
+    taksiran.textContent = proses < rata ? sisaWaktu(rata - proses) : 'Lebih lama dari perkiraan, masih diproses…';
   }, 1000);
   try {
-    const d = await api('/api/summary', options);
+    const taksirUnggah = penaksir();
+    const d = pakaiFile ? await kirimFile('/api/summary', options.body, p => {
+      if (p < 100) taksiran.textContent = `Mengunggah… ${p}%. ${taksirUnggah(p)}`;
+      else { mulaiProses = performance.now(); taksiran.textContent = sisaWaktu(rata); }
+    }) : await api('/api/summary', options);
+    if (!d.cached) try { localStorage.setItem(kunci, (faktor + d.duration_seconds / dasar) / 2); } catch {}
     const durasi = formatDurasi(d.duration_seconds);
     const info = d.cached ? `Dari cache · Waktu pembuatan awal: ${durasi}` : `Waktu merangkum: ${durasi}`;
     const hasil = el('article', '');
@@ -275,17 +329,22 @@ $('compress-form').onsubmit = async e => {
   const hasil = $('compress-result');
   hasil.textContent = 'Mengunggah…';
   try {
-    const { id } = await api('/api/compress', { method: 'POST', body });
+    const taksirUnggah = penaksir();
+    const { id } = await kirimFile('/api/compress', body, p => {
+      hasil.textContent = p < 100 ? `Mengunggah… ${p}%. ${taksirUnggah(p)}` : 'Menyiapkan file…';
+    });
+    const taksir = penaksir();
     let job;
     do {
       await new Promise(r => setTimeout(r, 800));
       job = await api('/api/status/' + id);
-      if (!hasil.querySelector('.ring')) hasil.replaceChildren(el('div', ''), el('p', 'Mengompres…'));
+      if (!hasil.querySelector('.ring')) hasil.replaceChildren(el('div', ''), el('p', 'Mengompres…'), el('small', ''));
       const ring = hasil.firstChild;
       ring.className = 'ring';
       ring.style.setProperty('--p', job.progress);
       ring.dataset.label = job.progress + '%';
-      hasil.lastChild.textContent = job.status === 'queued' ? `Menunggu giliran (posisi ${job.posisi})…` : job.attempt > 1
+      hasil.lastChild.textContent = job.status === 'queued' ? '' : taksir(job.progress);
+      hasil.children[1].textContent = job.status === 'queued' ? `Menunggu giliran (posisi ${job.posisi})…` : job.attempt > 1
         ? 'Hasil tadi masih melebihi target, jadi dikompres ulang…' : 'Mengompres…';
     } while (job.status !== 'done');
     const unduh = Object.assign(el('a', 'Unduh file'), { className: 'dl', href: '/api/download/' + id, download: job.filename });
@@ -354,7 +413,7 @@ async function muatKuota() {
   try {
     const k = await (await fetch('/api/kuota')).json();
     document.getElementById('kuota').textContent = k.batas
-      ? `Sisa request hari ini${k.sumber ? ' (data Google)' : ' (perkiraan lokal)'}: ${k.sisa} dari ${k.batas} · ${k.model}`
+      ? `Sisa request hari ini (perkiraan lokal): ${k.sisa} dari ${k.batas} · ${k.model}`
       : `Permintaan hari ini: ${k.terpakai} · ${k.model}`;
   } catch {}
 }
