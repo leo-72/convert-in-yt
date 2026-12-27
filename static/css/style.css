@@ -653,7 +653,22 @@ button,
 [data-mode=publik] .glider { width: calc((100% - 18px) / 2) }
 [data-mode=publik] .tabs:has(#tab-summary[aria-pressed=true]) .glider { transform: none }
 [data-mode=publik] .tabs:has(#tab-compress[aria-pressed=true]) .glider { transform: translateX(calc(100% + 8px)) }
-.donasi { margin-top: 20px; text-align: center }
-.donasi .dl { margin-top: 8px }
 
 .tabs button[hidden], .panel[hidden] { display: none }
+
+.donasi { margin-top: 18px; text-align: center }
+.donasi-kepala { display: flex; gap: 20px; align-items: center; text-align: left }
+.donasi-kepala h2 { margin: 0 0 4px; font-size: 1.05rem }
+.donasi-kepala p { margin: 0; font-size: .85rem; line-height: 1.6; opacity: .8 }
+.donasi-ikon { flex: none; display: grid; place-items: center; width: 68px; height: 68px; border-radius: 18px; background: #ffffff0a; border: 1px solid #ffffff14; box-shadow: 0 0 24px #7c5cff55 }
+.donasi svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+.donasi-ikon svg { width: 38px; height: 38px; stroke: #b37cff; animation: denyut 1.8s ease-in-out infinite }
+@keyframes denyut { 50% { transform: scale(1.12) } }
+.donasi-nominal { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 18px }
+.donasi-nominal button { padding: 10px 4px; border-radius: 999px; font-size: .85rem }
+.donasi-info { min-height: 1.4em; margin: 6px 0; font-size: .8rem }
+.donasi .dl { display: flex; justify-content: center; align-items: center; gap: 10px; margin: 0 0 10px }
+.donasi .dl svg { width: 20px; height: 20px }
+.donasi small { opacity: .65 }
+@media (max-width: 420px) { .donasi-nominal { grid-template-columns: repeat(2, 1fr) } }
+@media (prefers-reduced-motion: reduce) { .donasi-ikon svg { animation: none } }

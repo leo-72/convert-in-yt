@@ -423,3 +423,8 @@ async function muatKuota() {
 muatKuota();
 document.getElementById('tab-summary').addEventListener('click', muatKuota);
 setInterval(muatKuota, 15000);
+// Nominal donasi hanya pengingat: diisi sendiri di halaman pembayaran
+for (const b of document.querySelectorAll('.donasi-nominal button')) b.onclick = () => {
+  for (const x of b.parentElement.children) x.setAttribute('aria-pressed', x === b);
+  $('donasi-info').textContent = `Masukkan ${b.textContent} di halaman pembayaran ya.`;
+};
