@@ -1,0 +1,13 @@
+[Unit]
+Description=Convert-in generate (subdomain)
+After=network.target
+
+[Service]
+User=nadhifnps
+WorkingDirectory=/home/nadhifnps/convert-in-yt
+EnvironmentFile=/home/nadhifnps/convert-in-yt/.env
+ExecStart=/home/nadhifnps/convert-in-yt/venv/bin/gunicorn --workers 1 --threads 8 --timeout 0 --env MODE=generate --env MAKS_PROSES=1 --bind 127.0.0.1:8001 app:app
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

@@ -172,6 +172,9 @@ function pilihTab(aktif) {
 }
 for (const tab of ['generate', 'summary', 'compress']) $('tab-' + tab).onclick = () => pilihTab(tab);
 
+const mode = document.body.className;
+if (mode === 'mode-publik') pilihTab('summary');
+
 const sumber = $('summary-source'), link = $('summary-url'), unggah = $('summary-file');
 const tempelRangkuman = $('summary-paste'), pesanTempel = $('summary-paste-message');
 tempelRangkuman.onclick = () => tempelLink(link, pesanTempel);

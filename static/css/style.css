@@ -648,3 +648,10 @@ button,
 @media(prefers-reduced-motion:reduce) {
   .wave.scan i, .kerangka i { animation: none }
 }
+
+.mode-publik #tab-generate, .mode-generate .tabs { display: none }
+.mode-publik .glider { width: calc((100% - 18px) / 2) }
+.mode-publik .tabs:has(#tab-summary[aria-pressed=true]) .glider { transform: none }
+.mode-publik .tabs:has(#tab-compress[aria-pressed=true]) .glider { transform: translateX(calc(100% + 8px)) }
+.donasi { margin-top: 20px; text-align: center }
+.donasi .dl { margin-top: 8px }

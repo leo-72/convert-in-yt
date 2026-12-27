@@ -4,14 +4,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Convert-in YT</title>
+  <title>{{ 'Convert-in: Kompres & Rangkum' if mode == 'publik' else 'Convert-in YT' }}</title>
   <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 
-<body>
+<body class="mode-{{ mode }}">
   <main>
-    <h1>Convert-in YT</h1>
+    <h1>{{ 'Convert-in' if mode == 'publik' else 'Convert-in YT' }}</h1>
     <nav class="group tabs" aria-label="Fitur"><i class="glider" aria-hidden="true"></i>
       <button id="tab-generate" type="button" aria-pressed="true" aria-controls="panel">Generate</button>
       <button id="tab-summary" type="button" aria-pressed="false" aria-controls="summary-panel">Rangkum Video</button>
@@ -85,6 +85,13 @@
       </form>
       <div id="compress-result" role="status"></div>
     </section>
+    {% if donasi %}
+    <aside class="donasi">
+      <p>Terbantu? Dukung biaya server kami.</p>
+      {% for nama, url in donasi %}<a class="dl" href="{{ url }}" target="_blank" rel="noopener noreferrer">Donasi lewat {{ nama }}</a>{% endfor %}
+    </aside>
+    {% endif %}
+    <p style="text-align:center"><a href="/privasi" style="color:inherit">Kebijakan Privasi</a></p>
   </main>
   <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>

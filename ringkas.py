@@ -14,7 +14,7 @@ def _muat_env():
     for baris in teks.splitlines():
         nama, pemisah, nilai = baris.partition("=")
         nama = nama.strip()
-        if pemisah and nama in ("GEMINI_API_KEY", "GEMINI_MODEL", "GEMINI_BATAS_HARIAN", "YT_PROXY"):
+        if pemisah and nama in ("GEMINI_API_KEY", "GEMINI_MODEL", "GEMINI_BATAS_HARIAN", "YT_PROXY", "DONASI_SAWERIA", "DONASI_TRAKTEER", "KONTAK_EMAIL"):
             nilai = nilai.strip()
             if len(nilai) >= 2 and nilai[0] in "\"'" and nilai[-1] == nilai[0]:
                 nilai = nilai[1:-1]

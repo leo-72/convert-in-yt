@@ -1,7 +1,7 @@
 import os, re, shutil, tempfile, threading, time, uuid
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
-from flask import Flask, jsonify, render_template, request, send_file
+from flask import Flask, g, jsonify, render_template, request, send_file
 import queue
 import yt_dlp
 from ringkas import GagalRangkum, kuota, rangkum, rangkum_file
@@ -39,7 +39,58 @@ def upload_terlalu_besar(_):
     if request.path == "/api/compress":
         return jsonify(error=f"Ukuran file maksimal {MAX_COMPRESS // MB} MB."), 413
     return jsonify(error=f"Ukuran file maksimal {MAX_UPLOAD // MB} MB."), 413
-ROOT = Path(tempfile.gettempdir()) / "yt-converter"
+# publik = rangkum + kompres, generate = MP3/MP4 saja, semua = untuk lokal
+MODE = os.environ.get("MODE") or "semua"
+ROOT = Path(tempfile.gettempdir()) / f"yt-converter-{MODE}"  # folder terpisah per layanan
+TERTUTUP = {"publik": ("/api/generate", "/api/info"),
+            "generate": ("/api/summary", "/api/compress", "/api/kuota"), "semua": ()}[MODE]
+
+@app.before_request
+def batasi_fitur():
+    if request.path in TERTUTUP:
+        return jsonify(error="Fitur ini tidak tersedia."), 404
+
+# (jumlah, jendela detik) per alamat IP, hanya untuk situs publik
+BATAS = {"/api/compress": (int(os.environ.get("BATAS_KOMPRES_PER_JAM") or 5), 3600),
+         "/api/summary": (int(os.environ.get("BATAS_RANGKUM_PER_HARI") or 3), 86400)}
+riwayat = {}
+kunci_riwayat = threading.Lock()
+
+@app.before_request
+def batasi_pemakaian():
+    if MODE != "publik" or request.method != "POST" or request.path not in BATAS:
+        return
+    jumlah, jendela = BATAS[request.path]
+    ip = request.headers.get("X-Real-IP") or request.remote_addr  # diisi Nginx
+    with kunci_riwayat:
+        kini = time.time()
+        daftar = riwayat.setdefault((request.path, ip), [])
+        daftar[:] = [t for t in daftar if kini - t < jendela]
+        if len(daftar) >= jumlah:
+            tunggu = int((daftar[0] + jendela - kini) // 60) + 1
+            return jsonify(error=f"Batas pemakaian tercapai. Coba lagi dalam {tunggu} menit."), 429
+        daftar.append(kini)
+        g.catatan = (daftar, kini)
+
+@app.after_request
+def kembalikan_jatah(respons):
+    catatan = g.pop("catatan", None)
+    if catatan and respons.status_code >= 400:  # permintaan gagal tidak dihitung
+        with kunci_riwayat:
+            if catatan[1] in catatan[0]:
+                catatan[0].remove(catatan[1])
+    return respons
+
+@app.get("/privasi")
+def privasi():
+    return render_template("privasi.html", kontak=os.environ.get("KONTAK_EMAIL", ""))
+
+def tautan_donasi():
+    if MODE == "generate":
+        return []
+    daftar = (("Saweria", "DONASI_SAWERIA"), ("Trakteer", "DONASI_TRAKTEER"))
+    return [(nama, url) for nama, env in daftar
+            if (url := os.environ.get(env, "")).startswith("https://")]
 jobs = {}
 summaries = {}  # cache supaya video yang sama tidak memakai kuota dua kali
 
@@ -226,7 +277,7 @@ def index():
     audio = [t for t in MEDIA_TYPES if MEDIA_TYPES[t].startswith("audio/")] + [".m4a", ".opus"]
     video = [t for t in MEDIA_TYPES if t not in audio] + [".mkv"]
     nama_format = lambda daftar: ", ".join(t[1:].upper() for t in daftar)
-    return render_template("index.html", media_extensions=",".join(MEDIA_TYPES),
+    return render_template("index.html", mode=MODE, donasi=tautan_donasi(), media_extensions=",".join(MEDIA_TYPES),
                            format_audio=nama_format(audio), format_video=nama_format(video),
                            compress_extensions=",".join(COMPRESS_TYPES),
                            max_compress_mb=MAX_COMPRESS // MB,

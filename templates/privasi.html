@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kebijakan Privasi - Convert-in</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <main>
+    <h1>Privasi</h1>
+    <section class="panel">
+      <h2>File yang diunggah</h2>
+      <p>File kompres diproses di server kami. File asli dihapus setelah diproses, dan hasilnya dihapus otomatis sekitar 1 jam kemudian.</p>
+      <h2>Rangkuman</h2>
+      <p>File atau link yang dirangkum dikirim ke Google Gemini dan diproses sesuai ketentuan Google. Jangan unggah konten rahasia atau data pribadi. Hasil rangkuman link dapat disimpan sementara di memori server.</p>
+      <h2>Data teknis</h2>
+      <p>Alamat IP dipakai untuk membatasi pemakaian, dan dapat tercatat di log server.</p>
+      <h2>Donasi</h2>
+      <p>Pembayaran diproses oleh Saweria atau Trakteer sesuai kebijakan mereka.</p>
+      {% if kontak %}<h2>Kontak</h2><p>{{ kontak }}</p>{% endif %}
+    </section>
+    <p style="text-align:center"><a href="/" style="color:inherit">Kembali</a></p>
+  </main>
+</body>
+</html>
