@@ -655,3 +655,5 @@ button,
 .mode-publik .tabs:has(#tab-compress[aria-pressed=true]) .glider { transform: translateX(calc(100% + 8px)) }
 .donasi { margin-top: 20px; text-align: center }
 .donasi .dl { margin-top: 8px }
+
+.tabs button[hidden], .panel[hidden] { display: none }
