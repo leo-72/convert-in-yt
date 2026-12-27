@@ -6,10 +6,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ 'Convert-in: Kompres & Rangkum' if mode == 'publik' else 'Convert-in YT' }}</title>
   <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=2">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=3">
 </head>
 
-<body class="mode-{{ mode }}">
+<body data-mode="{{ mode }}">
   <main>
     <h1>{{ 'Convert-in' if mode == 'publik' else 'Convert-in YT' }}</h1>
     <nav class="group tabs" aria-label="Fitur"><i class="glider" aria-hidden="true"></i>
@@ -93,7 +93,7 @@
     {% endif %}
     <p style="text-align:center"><a href="/privasi" style="color:inherit">Kebijakan Privasi</a></p>
   </main>
-  <script src="{{ url_for('static', filename='js/app.js') }}?v=2"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}?v=3"></script>
 </body>
 
 </html>
