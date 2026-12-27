@@ -129,7 +129,7 @@ def convert(job_id, vid, fmt, quality):
 
     opts = {"outtmpl": str(folder / "%(id)s.%(ext)s"), "noplaylist": True,
             "quiet": True, "progress_hooks": [progress], "match_filter": saring,
-            "socket_timeout": 30}
+            "socket_timeout": 30, "concurrent_fragment_downloads": 4,}
     if fmt == "mp3":
         opts["format"] = "bestaudio/best"
         opts["postprocessors"] = [{"key": "FFmpegExtractAudio",

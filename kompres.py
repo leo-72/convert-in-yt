@@ -65,7 +65,7 @@ def kompres(sumber, folder, target_mb, progres):
             # batasi sisi terpendek, berlaku untuk video mendatar maupun tegak
             skala = (f"scale=w='if(gt(iw,ih),-2,trunc(min({sisi},iw)/2)*2)'"
                      f":h='if(gt(iw,ih),trunc(min({sisi},ih)/2)*2,-2)'")
-            umum = ["-i", str(sumber), "-map", "0:V:0", "-vf", skala, "-c:v", "libx264",
+            umum = ["-i", str(sumber), "-map", "0:V:0", "-vf", skala, "-c:v", "libx264", "-preset", "veryfast",
                     "-pix_fmt", "yuv420p", "-b:v", f"{v}k", "-passlogfile", str(folder / "pass")]
             # analisis (pass 1) cukup sekali; percobaan ulang langsung ke pass 2
             if percobaan == 1:
