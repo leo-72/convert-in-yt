@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ 'Convert-in: Kompres & Rangkum' if mode == 'publik' else 'Convert-in YT' }}</title>
   <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=4">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=5">
 </head>
 
 <body data-mode="{{ mode }}">
@@ -88,9 +88,9 @@
     {% if donasi %}
     <aside class="panel donasi" aria-labelledby="donasi-judul">
       <div class="donasi-kepala">
-        <span class="donasi-ikon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 20.5S4 15.6 4 10.4A4.1 4.1 0 0 1 12 8.6a4.1 4.1 0 0 1 8 1.8c0 5.2-8 10.1-8 10.1ZM12 2.5v2M17.5 3.5 16 5.3"/></svg></span>
+        <span class="donasi-ikon" aria-hidden="true"><svg viewBox="0 0 64 64"><defs><linearGradient id="hati" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff6fb5"/><stop offset=".55" stop-color="#9b6bff"/><stop offset="1" stop-color="#19d3c5"/></linearGradient></defs><path fill="url(#hati)" d="M32 55C20 47 7 37.500 7 24.500 7 16.500 13 11 20.500 11c5 0 9.200 2.600 11.500 6.800C34.300 13.600 38.500 11 43.500 11 51 11 57 16.500 57 24.500 57 37.500 44 47 32 55Z"/><path fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="3.500" stroke-linecap="round" d="M14.500 23.500c.5-3.500 3-6 6.500-6.500"/><path class="kilap" fill="#fff" d="m52 3 1.800 5.200L59 10l-5.200 1.800L52 17l-1.800-5.200L45 10l5.200-1.800Z"/></svg></span>
         <div>
-          <h2 id="donasi-judul">Dukung Convert-in ❤️</h2>
+          <h2 id="donasi-judul">Dukung Convert-in</h2>
           <p>Bantu kami terus mengembangkan layanan yang bermanfaat untuk semua orang.</p>
         </div>
       </div>
@@ -98,13 +98,13 @@
         {% for n in ('5.000', '10.000', '20.000', '50.000') %}<button type="button" aria-pressed="false">Rp{{ n }}</button>{% endfor %}
       </div>
       <p class="donasi-info" id="donasi-info" role="status"></p>
-      {% for nama, url in donasi %}<a class="dl" href="{{ url }}" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>{{ 'Traktir Kami' if donasi|length == 1 else 'Traktir via ' ~ nama }}</a>{% endfor %}
+      {% for nama, url in donasi %}<a class="dl" {% if nama == 'Trakteer' %}data-trakteer="{{ url.rstrip('/').removesuffix('/tip') }}/tip" data-unit="{{ harga_unit }}" {% endif %}href="{{ url }}" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>{{ 'Traktir Kami' if donasi|length == 1 else 'Traktir via ' ~ nama }}</a>{% endfor %}
       <small>Dukunganmu sangat berarti bagi pengembangan Convert-in.</small>
     </aside>
     {% endif %}
     <p style="text-align:center"><a href="/privasi" style="color:inherit">Kebijakan Privasi</a></p>
   </main>
-  <script src="{{ url_for('static', filename='js/app.js') }}?v=4"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}?v=5"></script>
 </body>
 
 </html>

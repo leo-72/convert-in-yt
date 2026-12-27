@@ -426,5 +426,7 @@ setInterval(muatKuota, 15000);
 // Nominal donasi hanya pengingat: diisi sendiri di halaman pembayaran
 for (const b of document.querySelectorAll('.donasi-nominal button')) b.onclick = () => {
   for (const x of b.parentElement.children) x.setAttribute('aria-pressed', x === b);
-  $('donasi-info').textContent = `Masukkan ${b.textContent} di halaman pembayaran ya.`;
+  const a = document.querySelector('.donasi a[data-trakteer]');
+  if (a) a.href = `${a.dataset.trakteer}?quantity=${Math.max(1, Math.round(b.textContent.replace(/\D/g, '') / a.dataset.unit))}`;
+  $('donasi-info').textContent = `Nominal pilihanmu ${b.textContent}. Cek lagi di halaman pembayaran ya.`;
 };

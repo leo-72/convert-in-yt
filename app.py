@@ -277,7 +277,7 @@ def index():
     audio = [t for t in MEDIA_TYPES if MEDIA_TYPES[t].startswith("audio/")] + [".m4a", ".opus"]
     video = [t for t in MEDIA_TYPES if t not in audio] + [".mkv"]
     nama_format = lambda daftar: ", ".join(t[1:].upper() for t in daftar)
-    return render_template("index.html", mode=MODE, donasi=tautan_donasi(), media_extensions=",".join(MEDIA_TYPES),
+    return render_template("index.html", mode=MODE, donasi=tautan_donasi(), harga_unit=int(os.environ.get("DONASI_UNIT_RUPIAH") or 5000), media_extensions=",".join(MEDIA_TYPES),
                            format_audio=nama_format(audio), format_video=nama_format(video),
                            compress_extensions=",".join(COMPRESS_TYPES),
                            max_compress_mb=MAX_COMPRESS // MB,
