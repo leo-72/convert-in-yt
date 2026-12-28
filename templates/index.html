@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ 'Convert-in: Kompres & Rangkum' if mode == 'publik' else 'Convert-in YT' }}</title>
   <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=5">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=6">
 </head>
 
 <body data-mode="{{ mode }}">
@@ -47,6 +47,10 @@
             <button id="summary-paste" type="button">Tempel</button>
           </div>
           <small id="summary-paste-message" role="status" hidden></small>
+          <div id="summary-preview" hidden><img id="summary-thumb" alt="">
+            <div><strong id="summary-title"></strong><small id="summary-author"></small></div>
+          </div>
+          <small id="summary-preview-message" aria-live="polite"></small>
         </div>
         <div id="summary-file-field" hidden>
           <label for="summary-file">File audio atau video</label>
@@ -104,7 +108,7 @@
     {% endif %}
     <p style="text-align:center"><a href="/privasi" style="color:inherit">Kebijakan Privasi</a></p>
   </main>
-  <script src="{{ url_for('static', filename='js/app.js') }}?v=5"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}?v=6"></script>
 </body>
 
 </html>

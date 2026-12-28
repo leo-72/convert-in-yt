@@ -42,7 +42,7 @@ def upload_terlalu_besar(_):
 # publik = rangkum + kompres, generate = MP3/MP4 saja, semua = untuk lokal
 MODE = os.environ.get("MODE") or "semua"
 ROOT = Path(tempfile.gettempdir()) / f"yt-converter-{MODE}"  # folder terpisah per layanan
-TERTUTUP = {"publik": ("/api/generate", "/api/info"),
+TERTUTUP = {"publik": ("/api/generate",),
             "generate": ("/api/summary", "/api/compress", "/api/kuota"), "semua": ()}[MODE]
 
 @app.before_request

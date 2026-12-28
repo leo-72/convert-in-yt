@@ -83,21 +83,24 @@ button,
   color: var(--bg)
 }
 
-#preview {
+#preview,
+#summary-preview {
   display: flex;
   gap: 14px;
   align-items: center;
   margin-top: 14px
 }
 
-#preview img {
+#preview img,
+#summary-preview img {
   width: 140px;
   border-radius: 12px;
   aspect-ratio: 16/9;
   object-fit: cover
 }
 
-#preview small {
+#preview small,
+#summary-preview small {
   display: block;
   color: var(--soft)
 }

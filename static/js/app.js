@@ -177,8 +177,28 @@ if (mode === 'publik') pilihTab('summary');
 
 const sumber = $('summary-source'), link = $('summary-url'), unggah = $('summary-file');
 const tempelRangkuman = $('summary-paste'), pesanTempel = $('summary-paste-message');
-tempelRangkuman.onclick = () => tempelLink(link, pesanTempel);
-link.oninput = () => { pesanTempel.textContent = ''; pesanTempel.hidden = true; };
+let tungguPratinjau;
+function pratinjauRangkuman() {
+  clearTimeout(tungguPratinjau);
+  const url = link.value.trim();
+  $('summary-preview').hidden = true;
+  $('summary-preview-message').textContent = '';
+  if (!url) return;
+  tungguPratinjau = setTimeout(async () => {
+    try {
+      const d = await api('/api/info?url=' + encodeURIComponent(url));
+      if (url !== link.value.trim()) return;
+      $('summary-thumb').src = d.thumb;
+      $('summary-title').textContent = d.title;
+      $('summary-author').textContent = d.author;
+      $('summary-preview').hidden = false;
+    } catch (e) {
+      if (url === link.value.trim()) $('summary-preview-message').textContent = e.message;
+    }
+  }, 400);
+}
+tempelRangkuman.onclick = () => tempelLink(link, pesanTempel, teks => { link.value = teks; pratinjauRangkuman(); });
+link.oninput = () => { pesanTempel.textContent = ''; pesanTempel.hidden = true; pratinjauRangkuman(); };
 function pilihSumber(sibuk = false) {
   const file = sumber.value === 'file';
   $('summary-url-field').hidden = file;
