@@ -24,7 +24,7 @@ async function api(path, options) {
   const data = await res.json().catch(() => ({
     error: res.status === 413 ? 'File terlalu besar untuk server.' : `Server bermasalah (${res.status}). Coba lagi.`
   }));
-  if (!res.ok || data.status === 'error') throw new Error(data.error);
+  if (!res.ok || data.status === 'error') throw Object.assign(new Error(data.error), { tunggu: data.tunggu });
   return data;
 }
 function preview() {
@@ -212,6 +212,13 @@ function pilihSumber(sibuk = false) {
 sumber.onchange = () => { pilihSumber(); $('summary').textContent = ''; };
 pilihSumber();
 
+let tanyaDibukaPada = 0; // tetap terkunci walau merangkum video lain
+
+function formatTunggu(menit) {
+  const jam = Math.floor(menit / 60), sisa = menit % 60;
+  return [jam && `${jam} Jam`, sisa && `${sisa} Menit`].filter(Boolean).join(' ');
+}
+
 function kolomTanya({ judul, ringkasan, poin, segmen, topik, kesimpulan, catatan }) {
   const rangkuman = { judul, ringkasan, poin, segmen, topik, kesimpulan, catatan };
   const riwayat = [];
@@ -228,6 +235,22 @@ function kolomTanya({ judul, ringkasan, poin, segmen, topik, kesimpulan, catatan
   tombol.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>';
   form.append(input, tombol);
   kotak.append(el('h3', 'Tanya lebih detail'), daftar, form);
+
+  const teksAwal = input.placeholder;
+  let jadwal;
+  function cekBatas() {
+    clearTimeout(jadwal);
+    const sisa = tanyaDibukaPada - Date.now();
+    const terkunci = sisa > 0;
+    input.disabled = tombol.disabled = terkunci;
+    input.placeholder = terkunci
+      ? `Batas pemakaian tercapai, tunggu ${formatTunggu(Math.ceil(sisa / 60000))}` : teksAwal;
+    if (terkunci) {
+      input.value = '';
+      jadwal = setTimeout(cekBatas, sisa % 60000 || 60000);
+    }
+  }
+  cekBatas();
 
   form.onsubmit = async e => {
     e.preventDefault();
@@ -250,9 +273,11 @@ function kolomTanya({ judul, ringkasan, poin, segmen, topik, kesimpulan, catatan
     } catch (err) {
       input.value = pertanyaan;
       jawab.textContent = err.message || 'Gagal menjawab. Coba lagi.';
+      if (err.tunggu) tanyaDibukaPada = Date.now() + err.tunggu * 60000;
     } finally {
       tombol.disabled = false;
       form.hidden = false;
+      cekBatas();
     }
   };
   return kotak;

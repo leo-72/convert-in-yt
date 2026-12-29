@@ -686,3 +686,4 @@ button,
 .tanya input { width: auto }
 .tanya form[hidden] { display: none }
 .tanya form button { display: grid; place-items: center; flex: none; width: 52px; padding: 0 }
+.tanya form :disabled { opacity: .5; cursor: not-allowed }

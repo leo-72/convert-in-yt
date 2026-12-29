@@ -69,7 +69,9 @@ def batasi_pemakaian():
         daftar[:] = [t for t in daftar if kini - t < jendela]
         if len(daftar) >= jumlah:
             tunggu = int((daftar[0] + jendela - kini) // 60) + 1
-            return jsonify(error=f"Batas pemakaian tercapai. Coba lagi dalam {tunggu} menit."), 429
+            jam, menit = divmod(tunggu, 60)
+            lama = " ".join(x for x in (f"{jam} Jam" if jam else "", f"{menit} Menit" if menit else "") if x)
+            return jsonify(error=f"Batas pemakaian tercapai. Coba lagi dalam {lama}.", tunggu=tunggu), 429
         daftar.append(kini)
         g.catatan = (daftar, kini)
 
