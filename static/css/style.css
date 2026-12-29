@@ -693,3 +693,12 @@ button,
 .tanya-jawab li strong { margin-left: auto; text-align: right; font-variant-numeric: tabular-nums }
 .tanya-jawab li.tanya-total { border: 1px solid var(--b); border-radius: 14px; padding: 13px; margin-top: 10px; font-weight: 700 }
 .tanya-jawab .tanya-total strong { color: var(--b) }
+
+.jatah { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 0 0 18px }
+.jatah > span { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; font-size: .75rem; color: var(--soft) }
+.jatah strong { color: var(--text); font-weight: 600 }
+.jatah progress { appearance: none; width: 100%; height: 4px; border: 0; border-radius: 4px; overflow: hidden; background: var(--line) }
+.jatah progress::-webkit-progress-bar { background: var(--line) }
+.jatah progress::-webkit-progress-value { background: linear-gradient(90deg, var(--a), var(--b)); transition: width .4s }
+.jatah progress::-moz-progress-bar { background: var(--a) }
+.jatah .habis strong { color: #ff8a9b }

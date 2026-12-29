@@ -19,7 +19,16 @@ function render() {
   choices($('qualities'), Q[format], quality, v => { quality = v; render(); });
   $('go').textContent = 'Generate ' + format.toUpperCase();
 }
-async function api(path, options) {
+// Segarkan jatah begitu permintaan mulai (sudah dicatat server) dan selesai
+function pantauKuota(path, janji) {
+  if (path !== '/api/summary' && path !== '/api/tanya') return janji;
+  setTimeout(muatKuota, 500);
+  return janji.finally(muatKuota);
+}
+function api(path, options) {
+  return pantauKuota(path, minta(path, options));
+}
+async function minta(path, options) {
   const res = await fetch(path, options);
   const data = await res.json().catch(() => ({
     error: res.status === 413 ? 'File terlalu besar untuk server.' : `Server bermasalah (${res.status}). Coba lagi.`
@@ -104,7 +113,7 @@ function penaksir() {
 }
 // Seperti api(), tapi memakai XHR supaya progres unggah bisa dibaca
 function kirimFile(path, body, progres) {
-  return new Promise((ok, gagal) => {
+  return pantauKuota(path, new Promise((ok, gagal) => {
     const x = new XMLHttpRequest();
     x.open('POST', path);
     x.upload.onprogress = e => { if (e.lengthComputable) progres(Math.floor(e.loaded / e.total * 100)); };
@@ -117,7 +126,7 @@ function kirimFile(path, body, progres) {
     };
     x.onerror = () => gagal(new Error('Unggahan gagal. Cek koneksi lalu coba lagi.'));
     x.send(body);
-  });
+  }));
 }
 $('go').onclick = async () => {
   $('go').disabled = true;
@@ -532,12 +541,32 @@ render();
 async function muatKuota() {
   try {
     const k = await (await fetch('/api/kuota')).json();
-    document.getElementById('kuota').textContent = k.batas
+    const wadah = document.getElementById('kuota');
+    if (k.jatah) return tampilkanJatah(wadah, k.jatah);
+    wadah.textContent = k.batas
       ? `Sisa request hari ini (perkiraan lokal): ${k.sisa} dari ${k.batas} · ${k.model}`
       : `Permintaan hari ini: ${k.terpakai} · ${k.model}`;
   } catch {}
 }
+function tampilkanJatah(wadah, jatah) {
+  const kunci = JSON.stringify(jatah);
+  if (wadah.dataset.isi === kunci) return;  // tidak digambar ulang kalau sama
+  wadah.dataset.isi = kunci;
+  wadah.className = 'jatah';
+  wadah.replaceChildren(...[['Rangkum', jatah.rangkum], ['Tanya', jatah.tanya]].map(([nama, { batas, terpakai }]) => {
+    const sisa = Math.max(batas - terpakai, 0);
+    const kartu = Object.assign(document.createElement('span'), { className: sisa ? '' : 'habis' });
+    const bar = Object.assign(document.createElement('progress'), { max: batas, value: sisa });
+    bar.setAttribute('aria-label', `Sisa jatah ${nama}`);
+    kartu.append(
+      Object.assign(document.createElement('span'), { textContent: nama }),
+      Object.assign(document.createElement('strong'), { textContent: `${sisa} / ${batas} tersisa` }),
+      bar);
+    return kartu;
+  }));
+}
 muatKuota();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) muatKuota(); });
 document.getElementById('tab-summary').addEventListener('click', muatKuota);
 setInterval(muatKuota, 15000);
 // Nominal donasi hanya pengingat: diisi sendiri di halaman pembayaran

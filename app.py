@@ -31,7 +31,15 @@ MEDIA_TYPES = {
 
 @app.get("/api/kuota")
 def cek_kuota():
-    return jsonify(kuota())
+    data = kuota()
+    if MODE == "publik":  # jatah milik alamat IP pengunjung ini
+        ip, kini = alamat_ip(), time.time()
+        with kunci_riwayat:
+            data["jatah"] = {
+                nama: {"batas": BATAS[path][0],
+                       "terpakai": sum(kini - t < BATAS[path][1] for t in riwayat.get((path, ip), []))}
+                for nama, path in (("rangkum", "/api/summary"), ("tanya", "/api/tanya"))}
+    return jsonify(data)
 
 
 @app.errorhandler(413)
@@ -57,12 +65,15 @@ BATAS = {"/api/compress": (int(os.environ.get("BATAS_KOMPRES_PER_JAM") or 5), 36
 riwayat = {}
 kunci_riwayat = threading.Lock()
 
+def alamat_ip():
+    return request.headers.get("X-Real-IP") or request.remote_addr  # diisi Nginx
+
 @app.before_request
 def batasi_pemakaian():
     if MODE != "publik" or request.method != "POST" or request.path not in BATAS:
         return
     jumlah, jendela = BATAS[request.path]
-    ip = request.headers.get("X-Real-IP") or request.remote_addr  # diisi Nginx
+    ip = alamat_ip()
     with kunci_riwayat:
         kini = time.time()
         daftar = riwayat.setdefault((request.path, ip), [])
