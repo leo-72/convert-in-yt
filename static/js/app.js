@@ -244,18 +244,6 @@ function kolomTanya({ judul, ringkasan, poin, segmen, topik, kesimpulan, catatan
       });
       jawab.textContent = d.jawaban;
       riwayat.push({ tanya: pertanyaan, jawab: d.jawaban });
-      for (const s of d.sumber) {
-        const a = el('a', s.judul);
-        Object.assign(a, { href: s.url, target: '_blank', rel: 'noopener noreferrer' });
-        blok.append(a);
-      }
-      if (d.saran) { // saran pencarian wajib ditampilkan saat memakai Google Search
-        const bingkai = document.createElement('iframe');
-        bingkai.setAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox');
-        bingkai.title = 'Saran Google Search';
-        bingkai.srcdoc = '<base target="_blank">' + d.saran;
-        blok.append(bingkai);
-      }
       input.value = '';
     } catch (err) {
       jawab.textContent = err.message || 'Gagal menjawab. Coba lagi.';

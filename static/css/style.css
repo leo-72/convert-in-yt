@@ -683,6 +683,4 @@ button,
 .tanya-daftar > div { margin-bottom: 1rem }
 .tanya-daftar h4 { background: var(--bg); border-radius: 14px; padding: 10px 13px }
 .tanya-daftar p { white-space: pre-wrap; margin: 0 0 .5rem }
-.tanya-daftar a { display: block; color: var(--b) }
-.tanya-daftar iframe { width: 100%; height: 60px; border: 0; margin-top: .5rem }
 .tanya input { width: auto }
