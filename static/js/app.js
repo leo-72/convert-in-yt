@@ -220,11 +220,12 @@ function kolomTanya({ judul, ringkasan, poin, segmen, topik, kesimpulan, catatan
   daftar.setAttribute('aria-live', 'polite');
   const form = Object.assign(document.createElement('form'), { className: 'row' });
   const input = Object.assign(document.createElement('input'), {
-    maxLength: 500, required: true, placeholder: 'Contoh: berapa harga tiap komponennya?'
+    maxLength: 500, required: true, placeholder: 'Tanya seputar rangkuman di atas…'
   });
   input.setAttribute('aria-label', 'Pertanyaan tentang rangkuman');
-  const tombol = el('button', 'Tanya');
-  tombol.type = 'submit';
+  const tombol = Object.assign(document.createElement('button'), { type: 'submit', title: 'Kirim' });
+  tombol.setAttribute('aria-label', 'Kirim pertanyaan');
+  tombol.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>';
   form.append(input, tombol);
   kotak.append(el('h3', 'Tanya lebih detail'), daftar, form);
 
@@ -233,6 +234,8 @@ function kolomTanya({ judul, ringkasan, poin, segmen, topik, kesimpulan, catatan
     const pertanyaan = input.value.trim();
     if (!pertanyaan || tombol.disabled) return;
     tombol.disabled = true;
+    form.hidden = true;
+    input.value = '';
     const jawab = el('p', 'Mencari jawaban…');
     const blok = el('div', '');
     blok.append(el('h4', pertanyaan), jawab);
@@ -244,11 +247,12 @@ function kolomTanya({ judul, ringkasan, poin, segmen, topik, kesimpulan, catatan
       });
       jawab.textContent = d.jawaban;
       riwayat.push({ tanya: pertanyaan, jawab: d.jawaban });
-      input.value = '';
     } catch (err) {
+      input.value = pertanyaan;
       jawab.textContent = err.message || 'Gagal menjawab. Coba lagi.';
     } finally {
       tombol.disabled = false;
+      form.hidden = false;
     }
   };
   return kotak;
