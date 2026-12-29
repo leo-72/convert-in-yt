@@ -281,7 +281,9 @@ Buat jawaban baru yang fokus pada pertanyaan, dengan data dari rangkuman; jangan
 Langsung jawab intinya. Jangan membuka dengan "Berdasarkan rangkuman" atau menjelaskan apa yang tidak ada di rangkuman,
 dan jangan menambahkan info yang tidak ditanyakan. Jika diminta singkat, jawab sesingkat mungkin.
 Jika diminta info di luar rangkuman (misalnya harga), langsung beri kisaran dalam Rupiah dari pengetahuan umummu,
-diawali satu kalimat: "Perkiraan dari pengetahuan umum, bukan dari video, bisa usang atau keliru:"
+diawali satu kalimat persis: "Estimasi harga pasaran, tidak disebutkan dalam video. Harga dapat berubah, jadi cek kembali sebelum membeli."
+Untuk daftar, tiap butir satu baris dengan format "- Nama: nilai" (contoh nilai: Rp1.500.000 – Rp2.500.000).
+Nama dibuat pendek. Total, jika ada, jadi butir terakhir berawalan "- Total".
 Jika tidak tahu, katakan tidak tahu; jangan mengarang angka pasti."""
 
 

@@ -219,6 +219,31 @@ function formatTunggu(menit) {
   return [jam && `${jam} Jam`, sisa && `${sisa} Menit`].filter(Boolean).join(' ');
 }
 
+// Ubah teks jawaban jadi paragraf dan daftar "nama – nilai" (tetap textContent, aman dari HTML)
+function susunJawaban(wadah, teks) {
+  let daftar = null;
+  wadah.replaceChildren();
+  for (const mentah of teks.replaceAll('**', '').split('\n')) {
+    const baris = mentah.trim();
+    if (!baris) continue;
+    const butir = baris.match(/^[-*•]\s+(.*)$/);
+    if (!butir) {
+      daftar = null;
+      const p = el('p', baris);
+      if (baris.startsWith('Estimasi')) p.className = 'tanya-catatan';
+      wadah.append(p);
+      continue;
+    }
+    if (!daftar) wadah.append(daftar = el('ul', ''));
+    const pisah = butir[1].lastIndexOf(': ');
+    const li = el('li', '');
+    if (pisah < 0) li.append(el('span', butir[1]));
+    else li.append(el('span', butir[1].slice(0, pisah)), el('strong', butir[1].slice(pisah + 2)));
+    if (/^total/i.test(butir[1])) li.className = 'tanya-total';
+    daftar.append(li);
+  }
+}
+
 function kolomTanya({ judul, ringkasan, poin, segmen, topik, kesimpulan, catatan }) {
   const rangkuman = { judul, ringkasan, poin, segmen, topik, kesimpulan, catatan };
   const riwayat = [];
@@ -259,7 +284,8 @@ function kolomTanya({ judul, ringkasan, poin, segmen, topik, kesimpulan, catatan
     tombol.disabled = true;
     form.hidden = true;
     input.value = '';
-    const jawab = el('p', 'Mencari jawaban…');
+    const jawab = el('div', 'Mencari jawaban…');
+    jawab.className = 'tanya-jawab';
     const blok = el('div', '');
     blok.append(el('h4', pertanyaan), jawab);
     daftar.append(blok);
@@ -268,7 +294,7 @@ function kolomTanya({ judul, ringkasan, poin, segmen, topik, kesimpulan, catatan
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ rangkuman, riwayat, pertanyaan })
       });
-      jawab.textContent = d.jawaban;
+      susunJawaban(jawab, d.jawaban);
       riwayat.push({ tanya: pertanyaan, jawab: d.jawaban });
     } catch (err) {
       input.value = pertanyaan;
