@@ -212,6 +212,60 @@ function pilihSumber(sibuk = false) {
 sumber.onchange = () => { pilihSumber(); $('summary').textContent = ''; };
 pilihSumber();
 
+function kolomTanya({ judul, ringkasan, poin, segmen, topik, kesimpulan, catatan }) {
+  const rangkuman = { judul, ringkasan, poin, segmen, topik, kesimpulan, catatan };
+  const riwayat = [];
+  const kotak = Object.assign(document.createElement('section'), { className: 'tanya' });
+  const daftar = Object.assign(document.createElement('div'), { className: 'tanya-daftar' });
+  daftar.setAttribute('aria-live', 'polite');
+  const form = Object.assign(document.createElement('form'), { className: 'row' });
+  const input = Object.assign(document.createElement('input'), {
+    maxLength: 500, required: true, placeholder: 'Contoh: berapa harga tiap komponennya?'
+  });
+  input.setAttribute('aria-label', 'Pertanyaan tentang rangkuman');
+  const tombol = el('button', 'Tanya');
+  tombol.type = 'submit';
+  form.append(input, tombol);
+  kotak.append(el('h3', 'Tanya lebih detail'), daftar, form);
+
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const pertanyaan = input.value.trim();
+    if (!pertanyaan || tombol.disabled) return;
+    tombol.disabled = true;
+    const jawab = el('p', 'Mencari jawaban…');
+    const blok = el('div', '');
+    blok.append(el('h4', pertanyaan), jawab);
+    daftar.append(blok);
+    try {
+      const d = await api('/api/tanya', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rangkuman, riwayat, pertanyaan })
+      });
+      jawab.textContent = d.jawaban;
+      riwayat.push({ tanya: pertanyaan, jawab: d.jawaban });
+      for (const s of d.sumber) {
+        const a = el('a', s.judul);
+        Object.assign(a, { href: s.url, target: '_blank', rel: 'noopener noreferrer' });
+        blok.append(a);
+      }
+      if (d.saran) { // saran pencarian wajib ditampilkan saat memakai Google Search
+        const bingkai = document.createElement('iframe');
+        bingkai.setAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox');
+        bingkai.title = 'Saran Google Search';
+        bingkai.srcdoc = '<base target="_blank">' + d.saran;
+        blok.append(bingkai);
+      }
+      input.value = '';
+    } catch (err) {
+      jawab.textContent = err.message || 'Gagal menjawab. Coba lagi.';
+    } finally {
+      tombol.disabled = false;
+    }
+  };
+  return kotak;
+}
+
 $('summary-form').onsubmit = async e => {
   e.preventDefault();
   const pakaiFile = sumber.value === 'file';
@@ -296,7 +350,7 @@ $('summary-form').onsubmit = async e => {
     rincian('Pembahasan topik', d.topik);
     if (d.kesimpulan) bagian('Kesimpulan', el('p', d.kesimpulan));
     butir('Catatan keterbatasan', d.catatan);
-    $('summary').replaceChildren(hasil);
+    $('summary').replaceChildren(hasil, kolomTanya(d));
   } catch (e) {
     $('summary').textContent = e.message || 'Rangkuman gagal. Coba lagi.';
   } finally {

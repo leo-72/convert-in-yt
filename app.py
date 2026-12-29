@@ -4,7 +4,7 @@ from urllib.parse import urlparse, parse_qs
 from flask import Flask, g, jsonify, render_template, request, send_file
 import queue
 import yt_dlp
-from ringkas import GagalRangkum, kuota, rangkum, rangkum_file
+from ringkas import GagalRangkum, kuota, rangkum, rangkum_file, tanya
 import json
 import math
 from kompres import MB, GagalKompres, kompres
@@ -43,7 +43,7 @@ def upload_terlalu_besar(_):
 MODE = os.environ.get("MODE") or "semua"
 ROOT = Path(tempfile.gettempdir()) / f"yt-converter-{MODE}"  # folder terpisah per layanan
 TERTUTUP = {"publik": ("/api/generate",),
-            "generate": ("/api/summary", "/api/compress", "/api/kuota"), "semua": ()}[MODE]
+            "generate": ("/api/summary", "/api/tanya", "/api/compress", "/api/kuota"), "semua": ()}[MODE]
 
 @app.before_request
 def batasi_fitur():
@@ -52,7 +52,8 @@ def batasi_fitur():
 
 # (jumlah, jendela detik) per alamat IP, hanya untuk situs publik
 BATAS = {"/api/compress": (int(os.environ.get("BATAS_KOMPRES_PER_JAM") or 5), 3600),
-         "/api/summary": (int(os.environ.get("BATAS_RANGKUM_PER_HARI") or 3), 86400)}
+         "/api/summary": (int(os.environ.get("BATAS_RANGKUM_PER_HARI") or 3), 86400),
+         "/api/tanya": (int(os.environ.get("BATAS_TANYA_PER_HARI") or 10), 86400)}
 riwayat = {}
 kunci_riwayat = threading.Lock()
 
@@ -339,6 +340,24 @@ def summary():
     hasil = {**hasil, "duration_seconds": round(time.perf_counter() - mulai, 2)}
     summaries[vid] = hasil
     return jsonify(**hasil, cached=False)
+
+@app.post("/api/tanya")
+def tanya_lanjutan():
+    data = request.get_json(silent=True)
+    data = data if isinstance(data, dict) else {}
+    pertanyaan = str(data.get("pertanyaan") or "").strip()
+    rangkuman, lama = data.get("rangkuman"), data.get("riwayat")
+    if not pertanyaan or len(pertanyaan) > 500:
+        return jsonify(error="Tulis pertanyaan, maksimal 500 karakter."), 400
+    if not isinstance(rangkuman, dict) or len(json.dumps(rangkuman)) > 60000:
+        return jsonify(error="Rangkuman tidak valid. Rangkum ulang videonya."), 400
+    lama = [{k: str(x.get(k, ""))[:3000] for k in ("tanya", "jawab")}
+            for x in (lama if isinstance(lama, list) else [])[-4:] if isinstance(x, dict)]
+    try:
+        return jsonify(**tanya(rangkuman, pertanyaan, lama))
+    except GagalRangkum as e:
+        app.logger.error("Tanya lanjutan gagal: %s (%s)", e, e.__cause__)
+        return jsonify(error=str(e)), 502
 
 @app.post("/api/generate")
 def generate():
