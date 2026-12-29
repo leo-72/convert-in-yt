@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="id">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>Halaman tidak ditemukan · Convert-in</title>
+    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=6">
+    <style>
+        .hilang {
+            text-align: center;
+            padding: 36px 28px 28px
+        }
+
+        .gelombang {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            height: 90px
+        }
+
+        .gelombang i {
+            flex: 1;
+            height: var(--h);
+            border-radius: 4px;
+            background: linear-gradient(var(--a), var(--b));
+            animation: nada 1.6s var(--d) ease-in-out infinite alternate
+        }
+
+        .gelombang .mati {
+            background: var(--line);
+            animation: none
+        }
+
+        .kode {
+            margin: 24px 0 0;
+            font-size: clamp(4rem, 20vw, 7rem);
+            font-weight: 800;
+            line-height: 1.1;
+            background: linear-gradient(90deg, var(--a), var(--b));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent
+        }
+
+        .hilang h2 {
+            margin: 4px 0 8px;
+            font-size: 1.25rem
+        }
+
+        .hilang p.ket {
+            margin: 0 auto 8px;
+            max-width: 34ch;
+            color: var(--soft);
+            line-height: 1.7;
+            overflow-wrap: anywhere
+        }
+
+        @keyframes nada {
+            to {
+                transform: scaleY(.45)
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .gelombang i {
+                animation: none
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <main>
+        <h1>Convert-in</h1>
+        <section class="panel hilang">
+            <div class="gelombang" aria-hidden="true"><i style="--h:10%;--d:-0.00s"></i><i
+                    style="--h:50%;--d:-0.07s"></i><i style="--h:75%;--d:-0.14s"></i><i
+                    style="--h:74%;--d:-0.21s"></i><i style="--h:53%;--d:-0.28s"></i><i
+                    style="--h:25%;--d:-0.35s"></i><i style="--h:13%;--d:-0.42s"></i><i
+                    style="--h:15%;--d:-0.49s"></i><i style="--h:18%;--d:-0.56s"></i><i
+                    style="--h:34%;--d:-0.63s"></i><i style="--h:38%;--d:-0.70s"></i><i
+                    style="--h:22%;--d:-0.77s"></i><i style="--h:30%;--d:-0.84s"></i><i
+                    style="--h:65%;--d:-0.91s"></i><i style="--h:87%;--d:-0.98s"></i><i
+                    style="--h:83%;--d:-1.05s"></i><i style="--h:55%;--d:-1.12s"></i><i
+                    style="--h:15%;--d:-1.19s"></i><i style="--h:39%;--d:-1.26s"></i><i
+                    style="--h:55%;--d:-1.33s"></i><i style="--h:49%;--d:-1.40s"></i><i
+                    style="--h:30%;--d:-1.47s"></i><i style="--h:13%;--d:-1.54s"></i><i
+                    style="--h:10%;--d:-1.61s"></i><i style="--h:25%;--d:-1.68s"></i><i
+                    style="--h:47%;--d:-1.75s"></i><i style="--h:63%;--d:-1.82s"></i><i
+                    style="--h:59%;--d:-1.89s"></i><i style="--h:32%;--d:-1.96s"></i><i
+                    style="--h:28%;--d:-2.03s"></i><i style="--h:4%;--d:-2.10s" class=mati></i><i
+                    style="--h:4%;--d:-2.17s" class=mati></i><i style="--h:4%;--d:-2.24s" class=mati></i><i
+                    style="--h:4%;--d:-2.31s" class=mati></i><i style="--h:4%;--d:-2.38s" class=mati></i><i
+                    style="--h:4%;--d:-2.45s" class=mati></i><i style="--h:4%;--d:-2.52s" class=mati></i><i
+                    style="--h:4%;--d:-2.59s" class=mati></i><i style="--h:4%;--d:-2.66s" class=mati></i><i
+                    style="--h:4%;--d:-2.73s" class=mati></i><i style="--h:4%;--d:-2.80s" class=mati></i><i
+                    style="--h:4%;--d:-2.87s" class=mati></i><i style="--h:4%;--d:-2.94s" class=mati></i><i
+                    style="--h:4%;--d:-3.01s" class=mati></i><i style="--h:4%;--d:-3.08s" class=mati></i><i
+                    style="--h:4%;--d:-3.15s" class=mati></i><i style="--h:4%;--d:-3.22s" class=mati></i><i
+                    style="--h:4%;--d:-3.29s" class=mati></i></div>
+            <p class="kode">404</p>
+            <h2>Sinyalnya putus di sini</h2>
+            <p class="ket">Halaman <strong>{{ request.path|truncate(40) }}</strong> tidak ada atau sudah dipindahkan.</p>
+            <a class="dl" href="/">Kembali ke beranda</a>
+        </section>
+    </main>
+</body>
+
+</html>
