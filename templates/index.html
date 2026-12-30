@@ -6,23 +6,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ 'Convert-in: Kompres & Rangkum' if mode == 'publik' else 'Convert-in YT' }}</title>
   <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&display=swap" rel="stylesheet">
-<<<<<<< HEAD
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=8">
-=======
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=7">
->>>>>>> 9894589ff56bf5101ed27a1bf47da9736d2dbf6a
 </head>
 
 <body data-mode="{{ mode }}">
   <main>
     <h1>{{ 'Convert-in' if mode == 'publik' else 'Convert-in YT' }}</h1>
     <nav class="group tabs" aria-label="Fitur"><i class="glider" aria-hidden="true"></i>
-      <button id="tab-generate" type="button" {% if mode == 'publik' %}hidden aria-pressed="false"{% else %}aria-pressed="true"{% endif %} aria-controls="panel">Generate</button>
-      <button id="tab-summary" type="button" aria-pressed="{{ 'true' if mode == 'publik' else 'false' }}" aria-controls="summary-panel">Rangkum Video</button>
+      <button id="tab-generate" type="button" {% if mode=='publik' %}hidden aria-pressed="false" {% else
+        %}aria-pressed="true" {% endif %} aria-controls="panel">Generate</button>
+      <button id="tab-summary" type="button" aria-pressed="{{ 'true' if mode == 'publik' else 'false' }}"
+        aria-controls="summary-panel">Rangkum Video</button>
       <button id="tab-compress" type="button" aria-pressed="false" aria-controls="compress-panel">Kompres</button>
       <button id="tab-agen" type="button" aria-pressed="false" aria-controls="agen-panel">AI Agent</button>
     </nav>
-    <section class="panel" id="panel" aria-labelledby="tab-generate" {% if mode == 'publik' %}hidden{% endif %}>
+    <section class="panel" id="panel" aria-labelledby="tab-generate" {% if mode=='publik' %}hidden{% endif %}>
       <div class="row">
         <input id="url" type="url" aria-label="Link YouTube" placeholder="Tempel atau seret link YouTube">
         <button id="paste" type="button">Tempel</button>
@@ -37,7 +35,7 @@
       <div id="status" aria-live="polite"></div>
       <div id="notice" role="status" aria-atomic="true"></div>
     </section>
-    <section class="panel" id="summary-panel" aria-labelledby="tab-summary" {% if mode != 'publik' %}hidden{% endif %}>
+    <section class="panel" id="summary-panel" aria-labelledby="tab-summary" {% if mode !='publik' %}hidden{% endif %}>
       <p id="kuota" aria-live="polite"></p>
       <form id="summary-form" class="summary-form">
         <label for="summary-source">Sumber rangkuman</label>
@@ -48,7 +46,8 @@
         <div id="summary-url-field">
           <label for="summary-url">Link YouTube publik</label>
           <div class="row">
-            <input id="summary-url" type="url" placeholder="https://youtu.be/…" aria-describedby="summary-paste-message" required>
+            <input id="summary-url" type="url" placeholder="https://youtu.be/…" aria-describedby="summary-paste-message"
+              required>
             <button id="summary-paste" type="button">Tempel</button>
           </div>
           <small id="summary-paste-message" role="status" hidden></small>
@@ -59,10 +58,16 @@
         </div>
         <div id="summary-file-field" hidden>
           <label for="summary-file">File audio atau video</label>
-          <div class="drop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
-          <strong id="summary-file-name">Seret file ke sini</strong><span id="summary-file-meta">atau klik untuk memilih</span>
-          <input id="summary-file" type="file" accept="{{ media_extensions }}" aria-describedby="upload-help" disabled></div>
-          <small id="upload-help">Contoh: MP3, WAV, MP4, MOV, WebM, dan AVI. Maksimal {{ max_upload_mb }} MB. File dikirim ke Gemini.</small>
+          <div class="drop"><svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 16V4m0 0L7 9m5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
+            </svg>
+            <strong id="summary-file-name">Seret file ke sini</strong><span id="summary-file-meta">atau klik untuk
+              memilih</span>
+            <input id="summary-file" type="file" accept="{{ media_extensions }}" aria-describedby="upload-help"
+              disabled>
+          </div>
+          <small id="upload-help">Contoh: MP3, WAV, MP4, MOV, WebM, dan AVI. Maksimal {{ max_upload_mb }} MB. File
+            dikirim ke Gemini.</small>
         </div>
         <button class="go" id="sum" type="submit">Rangkum</button>
       </form>
@@ -71,18 +76,24 @@
     <section class="panel" id="compress-panel" aria-labelledby="tab-compress" hidden>
       <form id="compress-form" class="summary-form">
         <label for="compress-file">File audio atau video</label>
-        <div class="drop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
-          <strong id="compress-file-name">Seret file ke sini</strong><span id="compress-file-meta">atau klik untuk memilih</span>
-          <input id="compress-file" type="file" accept="{{ compress_extensions }}" required></div>
+        <div class="drop"><svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 16V4m0 0L7 9m5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
+          </svg>
+          <strong id="compress-file-name">Seret file ke sini</strong><span id="compress-file-meta">atau klik untuk
+            memilih</span>
+          <input id="compress-file" type="file" accept="{{ compress_extensions }}" required>
+        </div>
         <small id="compress-info">Maksimal {{ max_compress_mb }} MB. Diproses oleh server aplikasi ini.</small>
         <small>Format audio: {{ format_audio }} (hasil MP3).<br>Format video: {{ format_video }} (hasil MP4).</small>
         <div class="size">
           <label for="compress-target">Ukuran hasil maksimal</label>
-          <span class="angka"><input id="compress-target" type="number" min="0.1" step="0.1" placeholder="0" required> MB</span>
+          <span class="angka"><input id="compress-target" type="number" min="0.1" step="0.1" placeholder="0" required>
+            MB</span>
         </div>
         <div class="fader">
           <div class="bars" id="bars" aria-hidden="true"></div>
-          <input id="compress-range" type="range" min="0.1" max="100" step="0.1" value="50" aria-label="Geser ukuran hasil (MB)" disabled>
+          <input id="compress-range" type="range" min="0.1" max="100" step="0.1" value="50"
+            aria-label="Geser ukuran hasil (MB)" disabled>
         </div>
         <small id="hemat" aria-live="polite">Pilih file untuk mengaktifkan penggeser.</small>
         <div class="group" id="compress-presets">
@@ -96,33 +107,56 @@
     </section>
     <section class="panel summary-form" id="agen-panel" aria-labelledby="tab-agen" hidden>
       <label for="agen-bidang">Fokus bidang</label>
-      <input id="agen-bidang" type="text" maxlength="100" list="daftar-bidang" placeholder="Pilih atau ketik, mis. Pemrograman">
-      <datalist id="daftar-bidang"><option value="Pemrograman"><option value="Pendidikan"><option value="Bisnis dan pemasaran"><option value="Desain"><option value="Konten kreator"><option value="Persiapan kerja"></datalist>
+      <input id="agen-bidang" type="text" maxlength="100" list="daftar-bidang"
+        placeholder="Pilih atau ketik, mis. Pemrograman">
+      <datalist id="daftar-bidang">
+        <option value="Pemrograman">
+        <option value="Pendidikan">
+        <option value="Bisnis dan pemasaran">
+        <option value="Desain">
+        <option value="Konten kreator">
+        <option value="Persiapan kerja">
+      </datalist>
     </section>
     {% if donasi %}
     <aside class="panel donasi" aria-labelledby="donasi-judul">
       <div class="donasi-kepala">
-        <span class="donasi-ikon" aria-hidden="true"><svg viewBox="0 0 64 64"><defs><linearGradient id="hati" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff6fb5"/><stop offset=".55" stop-color="#9b6bff"/><stop offset="1" stop-color="#19d3c5"/></linearGradient></defs><path fill="url(#hati)" d="M32 55C20 47 7 37.500 7 24.500 7 16.500 13 11 20.500 11c5 0 9.200 2.600 11.500 6.800C34.300 13.600 38.500 11 43.500 11 51 11 57 16.500 57 24.500 57 37.500 44 47 32 55Z"/><path fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="3.500" stroke-linecap="round" d="M14.500 23.500c.5-3.500 3-6 6.500-6.500"/><path class="kilap" fill="#fff" d="m52 3 1.800 5.200L59 10l-5.200 1.800L52 17l-1.800-5.200L45 10l5.200-1.800Z"/></svg></span>
+        <span class="donasi-ikon" aria-hidden="true"><svg viewBox="0 0 64 64">
+            <defs>
+              <linearGradient id="hati" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#ff6fb5" />
+                <stop offset=".55" stop-color="#9b6bff" />
+                <stop offset="1" stop-color="#19d3c5" />
+              </linearGradient>
+            </defs>
+            <path fill="url(#hati)"
+              d="M32 55C20 47 7 37.500 7 24.500 7 16.500 13 11 20.500 11c5 0 9.200 2.600 11.500 6.800C34.300 13.600 38.500 11 43.500 11 51 11 57 16.500 57 24.500 57 37.500 44 47 32 55Z" />
+            <path fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="3.500" stroke-linecap="round"
+              d="M14.500 23.500c.5-3.500 3-6 6.500-6.500" />
+            <path class="kilap" fill="#fff"
+              d="m52 3 1.800 5.200L59 10l-5.200 1.800L52 17l-1.800-5.200L45 10l5.200-1.800Z" />
+          </svg></span>
         <div>
           <h2 id="donasi-judul">Dukung Convert-in</h2>
           <p>Bantu kami terus mengembangkan layanan yang bermanfaat untuk semua orang.</p>
         </div>
       </div>
       <div class="donasi-nominal">
-        {% for n in ('5.000', '10.000', '20.000', '50.000') %}<button type="button" aria-pressed="false">Rp{{ n }}</button>{% endfor %}
+        {% for n in ('5.000', '10.000', '20.000', '50.000') %}<button type="button" aria-pressed="false">Rp{{ n
+          }}</button>{% endfor %}
       </div>
       <p class="donasi-info" id="donasi-info" role="status"></p>
-      {% for nama, url in donasi %}<a class="dl" {% if nama == 'Trakteer' %}data-trakteer="{{ url.rstrip('/').removesuffix('/tip') }}/tip" data-unit="{{ harga_unit }}" {% endif %}href="{{ url }}" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>{{ 'Traktir Kami' if donasi|length == 1 else 'Traktir via ' ~ nama }}</a>{% endfor %}
+      {% for nama, url in donasi %}<a class="dl" {% if nama=='Trakteer'
+        %}data-trakteer="{{ url.rstrip('/').removesuffix('/tip') }}/tip" data-unit="{{ harga_unit }}" {% endif
+        %}href="{{ url }}" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+        </svg>{{ 'Traktir Kami' if donasi|length == 1 else 'Traktir via ' ~ nama }}</a>{% endfor %}
       <small>Dukunganmu sangat berarti bagi pengembangan Convert-in.</small>
     </aside>
     {% endif %}
     <p style="text-align:center"><a href="/privasi" style="color:inherit">Kebijakan Privasi</a></p>
   </main>
-<<<<<<< HEAD
   <script src="{{ url_for('static', filename='js/app.js') }}?v=8"></script>
-=======
-  <script src="{{ url_for('static', filename='js/app.js') }}?v=7"></script>
->>>>>>> 9894589ff56bf5101ed27a1bf47da9736d2dbf6a
 </body>
 
 </html>

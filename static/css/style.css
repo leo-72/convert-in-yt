@@ -708,8 +708,6 @@ button,
 .kode-kotak pre { margin: 0; padding: 14px; overflow: auto; max-height: 420px; font: .85rem/1.6 ui-monospace, Consolas, monospace; tab-size: 4; overflow-wrap: normal }
 .kode-kotak pre.bungkus { white-space: pre-wrap; overflow-wrap: anywhere }
 .k-kunci { color: #b7a4ff } .k-str { color: #5ee6da } .k-num { color: #ffb443 } .k-komen { color: #8b86b8; font-style: italic }
-<<<<<<< HEAD
-
 .glider { width: calc((100% - 34px) / 4) }
 .tabs:has(#tab-agen[aria-pressed=true]) .glider { transform: translateX(calc(300% + 24px)) }
 [data-mode=publik] .glider { width: calc((100% - 26px) / 3) }
@@ -720,5 +718,3 @@ button,
 .agen-daftar span { font-weight: 400; font-size: .8rem }
 .agen-daftar em { font-style: normal; font-size: .75rem; color: var(--b) }
 .agen-daftar button[aria-pressed=true] { border-color: var(--b); background: rgba(25, 211, 197, .12); color: inherit }
-=======
->>>>>>> 9894589ff56bf5101ed27a1bf47da9736d2dbf6a
