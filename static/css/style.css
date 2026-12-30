@@ -702,3 +702,9 @@ button,
 .jatah progress::-webkit-progress-value { background: linear-gradient(90deg, var(--a), var(--b)); transition: width .4s }
 .jatah progress::-moz-progress-bar { background: var(--a) }
 .jatah .habis strong { color: #ff8a9b }
+.kode-kotak { margin: .5rem 0 1rem; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #0d0b1f; color: #e8e6ff; text-align: left }
+.kode-kotak > div { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-bottom: 1px solid var(--line); font-size: .8rem; color: #aaa4d6 }
+.kode-kotak button { width: auto; margin: 0; padding: 4px 12px; font-size: .8rem }
+.kode-kotak pre { margin: 0; padding: 14px; overflow: auto; max-height: 420px; font: .85rem/1.6 ui-monospace, Consolas, monospace; tab-size: 4; overflow-wrap: normal }
+.kode-kotak pre.bungkus { white-space: pre-wrap; overflow-wrap: anywhere }
+.k-kunci { color: #b7a4ff } .k-str { color: #5ee6da } .k-num { color: #ffb443 } .k-komen { color: #8b86b8; font-style: italic }

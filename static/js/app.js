@@ -228,12 +228,50 @@ function formatTunggu(menit) {
   return [jam && `${jam} Jam`, sisa && `${sisa} Menit`].filter(Boolean).join(' ');
 }
 
+// Kotak bergaya editor kode. Semua isi lewat textContent, aman dari HTML.
+const KATA_KUNCI = 'abstract and as async await break case catch class const continue def default delete do echo elif else enum export extends false final finally fn for foreach from func function if implements import in interface let match namespace new nil not null or package pass private protected public return select static struct super switch this throw true try type use var void where while with yield None True False SELECT FROM WHERE INSERT INTO UPDATE DELETE CREATE TABLE JOIN ON ORDER BY GROUP LIMIT VALUES SET AND OR NOT NULL'.split(' ');
+function kotakKode(bahasa, isi) {
+  const nama = (bahasa || 'teks').toLowerCase();
+  const kotak = el('div', ''), kepala = el('div', ''), salin = el('button', 'Salin'), pre = el('pre', ''), code = el('code', '');
+  kotak.className = 'kode-kotak';
+  salin.type = 'button';
+  salin.onclick = async () => {
+    try { await navigator.clipboard.writeText(isi); salin.textContent = 'Tersalin'; }
+    catch { salin.textContent = 'Gagal menyalin'; }
+    setTimeout(() => { salin.textContent = 'Salin'; }, 1500);
+  };
+  if (['prompt', 'teks', 'text', 'markdown'].includes(nama)) { code.textContent = isi; pre.className = 'bungkus'; }
+  else {
+    const pagar = /^(python|py|bash|sh|shell|ruby|yaml|yml|dockerfile|r)$/.test(nama) ? '#[^\n]*' : /^(sql|lua)$/.test(nama) ? '--[^\n]*' : '\/\/[^\n]*';
+    const pola = new RegExp(`(${pagar}|\\/\\*[\\s\\S]*?\\*\\/|<!--[\\s\\S]*?-->|"(?:\\\\.|[^"\\\\\n])*"|'(?:\\\\.|[^'\\\\\n])*'|\\b\\d+(?:\\.\\d+)?\\b|\\b[A-Za-z_]\\w*\\b)`);
+    isi.split(pola).forEach((t, i) => {
+      const jenis = i % 2 === 0 ? '' : /^["']/.test(t) ? 'k-str' : /^\d/.test(t) ? 'k-num'
+        : /^[A-Za-z_]/.test(t) ? (KATA_KUNCI.includes(t) ? 'k-kunci' : '') : 'k-komen';
+      if (!jenis) return code.append(t);
+      const span = el('span', t); span.className = jenis; code.append(span);
+    });
+  }
+  pre.tabIndex = 0;
+  pre.append(code);
+  kepala.append(el('span', nama), salin);
+  kotak.append(kepala, pre);
+  return kotak;
+}
+
 // Ubah teks jawaban jadi paragraf dan daftar "nama – nilai" (tetap textContent, aman dari HTML)
 function susunJawaban(wadah, teks) {
   let daftar = null;
   wadah.replaceChildren();
-  for (const mentah of teks.replaceAll('**', '').split('\n')) {
-    const baris = mentah.trim();
+  let blok = null;
+  for (const mentah of teks.split('\n')) {
+    const pagar = mentah.trim().match(/^```\s*([\w+#.-]*)/);
+    if (blok) {
+      if (pagar && !pagar[1]) { wadah.append(kotakKode(blok.bahasa, blok.isi.join('\n'))); blok = null; }
+      else blok.isi.push(mentah.replace(/\r$/, ''));
+      continue;
+    }
+    if (pagar) { blok = { bahasa: pagar[1], isi: [] }; daftar = null; continue; }
+    const baris = mentah.replaceAll('**', '').trim();
     if (!baris) continue;
     const butir = baris.match(/^[-*•]\s+(.*)$/);
     if (!butir) {
@@ -251,6 +289,7 @@ function susunJawaban(wadah, teks) {
     if (/^total/i.test(butir[1])) li.className = 'tanya-total';
     daftar.append(li);
   }
+  if (blok) wadah.append(kotakKode(blok.bahasa, blok.isi.join('\n')));
 }
 
 function kolomTanya({ judul, ringkasan, poin, segmen, topik, kesimpulan, catatan }) {
@@ -400,6 +439,8 @@ $('summary-form').onsubmit = async e => {
     butir('Poin penting', d.poin);
     rincian('Urutan segmen', d.segmen, true);
     rincian('Pembahasan topik', d.topik);
+    if (d.kode?.length) bagian('Contoh kode', el('small', 'Disusun AI, periksa lagi sebelum dipakai.'),
+      ...d.kode.flatMap(k => [el('h4', k.judul), kotakKode(k.bahasa, k.isi)]));
     if (d.kesimpulan) bagian('Kesimpulan', el('p', d.kesimpulan));
     butir('Catatan keterbatasan', d.catatan);
     $('summary').replaceChildren(hasil, kolomTanya(d));
