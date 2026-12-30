@@ -7,11 +7,7 @@
     <meta name="robots" content="noindex">
     <title>Halaman tidak ditemukan · Convert-in</title>
     <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&display=swap" rel="stylesheet">
-<<<<<<< HEAD
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=8">
-=======
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=7">
->>>>>>> 9894589ff56bf5101ed27a1bf47da9736d2dbf6a
     <style>
         .hilang {
             text-align: center;
@@ -107,7 +103,8 @@
                     style="--h:4%;--d:-3.29s" class=mati></i></div>
             <p class="kode">404</p>
             <h2>Sinyalnya putus di sini</h2>
-            <p class="ket">Halaman <strong>{{ request.path|truncate(40) }}</strong> tidak ada atau sudah dipindahkan.</p>
+            <p class="ket">Halaman <strong>{{ request.path|truncate(40) }}</strong> tidak ada atau sudah dipindahkan.
+            </p>
             <a class="dl" href="/">Kembali ke beranda</a>
         </section>
     </main>
