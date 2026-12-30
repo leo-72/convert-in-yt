@@ -4,7 +4,7 @@ from urllib.parse import urlparse, parse_qs
 from flask import Flask, g, jsonify, render_template, request, send_file
 import queue
 import yt_dlp
-from ringkas import GagalRangkum, kuota, rangkum, rangkum_file, rekomendasi_agen, tanya
+from ringkas import GagalRangkum, kuota, rangkum, rangkum_file, tanya
 import json
 import math
 from kompres import MB, GagalKompres, kompres
@@ -79,7 +79,7 @@ ROOT = (
 )  # folder terpisah per layanan
 TERTUTUP = {
     "publik": ("/api/generate",),
-    "generate": ("/api/summary", "/api/tanya", "/api/agen", "/api/compress", "/api/kuota"),
+    "generate": ("/api/summary", "/api/tanya", "/api/compress", "/api/kuota"),
     "semua": (),
 }[MODE]
 
@@ -93,7 +93,6 @@ def batasi_fitur():
 # (jumlah, jendela detik) per alamat IP, hanya untuk situs publik
 BATAS = {
     "/api/compress": (int(os.environ.get("BATAS_KOMPRES_PER_JAM") or 5), 3600),
-    "/api/agen": (int(os.environ.get("BATAS_AGEN_PER_HARI") or 10), 86400),
     "/api/summary": (int(os.environ.get("BATAS_RANGKUM_PER_HARI") or 3), 86400),
     "/api/tanya": (int(os.environ.get("BATAS_TANYA_PER_HARI") or 10), 86400),
 }
@@ -482,8 +481,10 @@ def tanya_lanjutan():
     data = data if isinstance(data, dict) else {}
     pertanyaan = str(data.get("pertanyaan") or "").strip()
     rangkuman, lama = data.get("rangkuman"), data.get("riwayat")
-    if not pertanyaan or len(pertanyaan) > 500:
-        return jsonify(error="Tulis pertanyaan, maksimal 500 karakter."), 400
+    # tab AI Agents (ada "bidang") boleh prompt panjang, mis. menempel kode atau soal
+    maks = 4000 if isinstance(rangkuman, dict) and "bidang" in rangkuman else 500
+    if not pertanyaan or len(pertanyaan) > maks:
+        return jsonify(error=f"Tulis pertanyaan, maksimal {maks} karakter."), 400
     if not isinstance(rangkuman, dict) or len(json.dumps(rangkuman)) > 60000:
         return jsonify(error="Rangkuman tidak valid. Rangkum ulang videonya."), 400
     lama = [
@@ -492,22 +493,9 @@ def tanya_lanjutan():
         if isinstance(x, dict)
     ]
     try:
-        return jsonify(**tanya(rangkuman, pertanyaan, lama, str(data.get("agen") or "")[:500]))
+        return jsonify(**tanya(rangkuman, pertanyaan, lama, str(data.get("model") or "")))
     except GagalRangkum as e:
         app.logger.error("Tanya lanjutan gagal: %s (%s)", e, e.__cause__)
-        return jsonify(error=str(e)), 502
-
-
-@app.post("/api/agen")
-def agen():
-    data = request.get_json(silent=True)
-    konteks = data.get("konteks") if isinstance(data, dict) else None
-    if not isinstance(konteks, dict) or not konteks or len(json.dumps(konteks)) > 60000:
-        return jsonify(error="Pilih bidang atau rangkum video dulu."), 400
-    try:
-        return jsonify(agen=rekomendasi_agen(konteks))
-    except GagalRangkum as e:
-        app.logger.error("Rekomendasi agent gagal: %s (%s)", e, e.__cause__)
         return jsonify(error=str(e)), 502
 
 

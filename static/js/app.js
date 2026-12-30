@@ -182,21 +182,6 @@ function pilihTab(aktif) {
 for (const tab of ['generate', 'summary', 'compress', 'agen']) $('tab-' + tab).onclick = () => pilihTab(tab);
 
 const mode = document.body.dataset.mode;
-const chatAgen = {};
-$('agen-panel').append(pilihanAgen(() => {
-  const bidang = $('agen-bidang').value.trim();
-  return bidang && { bidang };
-}, a => {
-  const bidang = $('agen-bidang').value.trim();
-  if (chatAgen.bidang !== bidang + a.nama) {
-    chatAgen.bidang = bidang + a.nama;
-    const chat = kolomTanya({}, bidang);
-    chat.agen = `${a.nama}. ${a.instruksi}`;
-    chat.querySelector('h3').textContent = `Ngobrol dengan ${a.nama}`;
-    chat.querySelector('input').placeholder = a.contoh || 'Tulis pertanyaanmu…';
-    $('agen-chat').replaceChildren(chat);
-  }
-}, 'Cari AI agent'), $('agen-chat'));
 if (mode === 'publik') pilihTab('summary');
 
 const sumber = $('summary-source'), link = $('summary-url'), unggah = $('summary-file');
@@ -307,61 +292,96 @@ function susunJawaban(wadah, teks) {
   if (blok) wadah.append(kotakKode(blok.bahasa, blok.isi.join('\n')));
 }
 
-// Tombol minta rekomendasi, lalu daftar agent. Yang pertama ditandai paling direkomendasikan.
-function pilihanAgen(konteks, pilih, label) {
-  const wadah = el('div', ''), tombol = el('button', label), pesan = el('small', ''), daftar = el('div', '');
-  wadah.className = 'agen';
-  daftar.className = 'agen-daftar';
-  tombol.type = 'button';
-  pesan.setAttribute('role', 'status');
-  tombol.onclick = async () => {
-    const isi = konteks();
-    if (!isi) { pesan.textContent = 'Tulis atau pilih bidang dulu.'; return; }
-    tombol.disabled = true;
-    pesan.textContent = 'Mencari agent…';
-    try {
-      const d = await api('/api/agen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ konteks: isi }) });
-      const kartu = d.agen.map((a, i) => {
-        const k = el('button', '');
-        k.type = 'button';
-        k.append(el('strong', a.nama), el('span', a.tugas));
-        if (i === 0) k.append(el('em', '★ Paling direkomendasikan'));
-        k.onclick = () => {
-          kartu.forEach(x => x.setAttribute('aria-pressed', x === k));
-          pilih(a);
-        };
-        return k;
-      });
-      daftar.replaceChildren(...kartu);
-      kartu[0].click();
-      pesan.textContent = '';
-    } catch (e) {
-      pesan.textContent = e.message || 'Gagal. Coba lagi.';
-    } finally {
-      tombol.disabled = false;
-    }
-  };
-  wadah.append(tombol, pesan, daftar);
-  return wadah;
+// Model chat free tier sesuai panduan Excel. ID harus cocok dengan LIMIT_MODEL di ringkas.py.
+const MODEL_AI = {
+  'gemini-3.8-flash': ['Gemini 3.8 Flash', 'Rangkuman video/audio & analisis. Kuota kecil (20/hari)'],
+  'gemini-3.6-flash': ['Gemini 3.6 Flash', 'Analisis bertahap & coding ringan (20/hari)'],
+  'gemini-3.5-flash-lite': ['Gemini 3.5 Flash Lite', 'Cepat & hemat: rangkuman singkat, soal sederhana (500/hari)'],
+  'gemini-4-hydrogen': ['Gemini 4 Hydrogen', 'Chat, penjelasan, soal, coding harian (20/hari)'],
+  'gemini-helium': ['Gemini Helium', 'Eksperimen teks (20/hari)'],
+  'gemma-4-31b-it': ['Gemma 4 31B', 'Model terbuka: teks, soal, coding (kuota besar)'],
+  'gemma-4-26b-a4b-it': ['Gemma 4 26B', 'Model terbuka yang lebih ringan (kuota besar)'],
+  'gemini-3-flash-preview': ['Gemini 3 Flash', 'Alternatif untuk tugas teks umum'],
+  'gemini-3.1-flash-lite': ['Gemini 3.1 Flash Lite', 'Tugas teks ringan (500/hari)'],
+  'gemini-2.5-flash-lite': ['Gemini 2.5 Flash Lite', 'Model lama untuk tugas sederhana']
+};
+// [nama bidang, model yang cocok]; model pertama = paling direkomendasikan
+const BIDANG = {
+  pemrograman: ['Pemrograman', ['3.6-flash', '4-hydrogen', '31b', '3.8-flash', '26b', '3-flash']],
+  soal: ['Pengerjaan Soal', ['3.6-flash', '4-hydrogen', '3.5-flash-lite', '31b', '3.8-flash', '26b']],
+  pengetahuan: ['Pengetahuan', ['3.5-flash-lite', '3.8-flash', '4-hydrogen', '3-flash', '31b', 'helium']],
+  rangkum: ['Rangkuman & Analisis', ['3.8-flash', '3.6-flash', '3.5-flash-lite', '3.1-flash-lite']],
+  tulis: ['Penulisan & Terjemahan', ['3.5-flash-lite', '4-hydrogen', '3-flash', '31b', 'helium']],
+  ringan: ['Tugas Ringan', ['3.5-flash-lite', '3.1-flash-lite', '2.5-flash-lite', '26b']]
+};
+const idModel = kunci => Object.keys(MODEL_AI).find(id => id.includes(kunci));
+
+// Bidang ditebak dari isi rangkuman
+function bidangVideo({ jenis, judul, ringkasan, poin, topik }) {
+  const teks = JSON.stringify([judul, ringkasan, poin, topik]);
+  if (/\b(koding|coding|pemrograman|program(?:mer)?|python|javascript|php|html|css|sql|api|framework)\b/i.test(teks)) return 'pemrograman';
+  if (/\b(soal|rumus|matematika|fisika|kimia|ujian)\b/i.test(teks)) return 'soal';
+  return { perbincangan: 'rangkum', musik: 'tulis', film: 'tulis' }[jenis] || 'pengetahuan';
 }
 
-function kolomTanya({ judul, ringkasan, poin, segmen, topik, kesimpulan, catatan }, bidang) {
-  const rangkuman = bidang ? { bidang } : { judul, ringkasan, poin, segmen, topik, kesimpulan, catatan };
-  let agen = '';
+// Pemilih model di dalam kotak chat
+function pemilihModel(bidang) {
+  const daftar = BIDANG[bidang][1].map(idModel);
+  const box = el('div', ''), tombol = el('button', ''), menu = el('div', '');
+  box.className = 'model-pilih';
+  box.nilai = daftar[0];
+  tombol.type = 'button';
+  tombol.setAttribute('aria-haspopup', 'true');
+  menu.className = 'model-menu';
+  const buka = ya => { menu.hidden = !ya; tombol.setAttribute('aria-expanded', ya); };
+  const tampil = () => { tombol.textContent = `${MODEL_AI[box.nilai][0]} ▾`; };
+  const butir = daftar.map((id, i) => {
+    const b = el('button', '');
+    b.type = 'button';
+    b.append(el('strong', MODEL_AI[id][0]), el('span', MODEL_AI[id][1]));
+    if (!i) b.append(el('em', `★ Paling direkomendasikan untuk ${BIDANG[bidang][0]}`));
+    b.setAttribute('aria-pressed', !i);
+    b.onclick = () => {
+      box.nilai = id;
+      butir.forEach(x => x.setAttribute('aria-pressed', x === b));
+      tampil(); buka(false); tombol.focus();
+    };
+    return b;
+  });
+  menu.append(...butir);
+  tombol.onclick = () => buka(menu.hidden);
+  box.onkeydown = e => { if (e.key === 'Escape') { buka(false); tombol.focus(); } };
+  box.onfocusout = e => { if (!box.contains(e.relatedTarget)) buka(false); };
+  box.append(tombol, menu);
+  buka(false); tampil();
+  return box;
+}
+
+function kolomTanya({ jenis, judul, ringkasan, poin, segmen, topik, kesimpulan, catatan }, bidangAgen) {
+  const rangkuman = bidangAgen ? { bidang: BIDANG[bidangAgen][0] } : { judul, ringkasan, poin, segmen, topik, kesimpulan, catatan };
+  const bidang = bidangAgen || bidangVideo({ jenis, judul, ringkasan, poin, topik });
   const riwayat = [];
   const kotak = Object.assign(document.createElement('section'), { className: 'tanya' });
   const daftar = Object.assign(document.createElement('div'), { className: 'tanya-daftar' });
   daftar.setAttribute('aria-live', 'polite');
-  const form = Object.assign(document.createElement('form'), { className: 'row' });
-  const input = Object.assign(document.createElement('input'), {
-    maxLength: 500, required: true, placeholder: 'Tanya seputar rangkuman di atas…'
+  const form = Object.assign(document.createElement('form'), { className: 'komposer' });
+  const input = Object.assign(document.createElement('textarea'), {
+    rows: 2, maxLength: bidangAgen ? 4000 : 500, required: true,
+    placeholder: bidangAgen ? `Tulis prompt seputar ${BIDANG[bidang][0]}…` : 'Tanya seputar rangkuman di atas…'
   });
-  input.setAttribute('aria-label', 'Pertanyaan tentang rangkuman');
-  const tombol = Object.assign(document.createElement('button'), { type: 'submit', title: 'Kirim' });
+  input.setAttribute('aria-label', 'Pertanyaan untuk AI');
+  input.onkeydown = e => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); }
+  };
+  const tombol = Object.assign(document.createElement('button'), { type: 'submit', title: 'Kirim', className: 'kirim' });
   tombol.setAttribute('aria-label', 'Kirim pertanyaan');
-  tombol.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>';
-  form.append(input, tombol);
-  kotak.append(el('h3', 'Tanya lebih detail'), daftar, form);
+  tombol.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>';
+  const model = pemilihModel(bidang);
+  const bawah = el('div', '');
+  bawah.append(model, tombol);
+  form.append(input, bawah);
+  kotak.append(el('h3', bidangAgen ? `Chat AI · ${BIDANG[bidang][0]}` : 'Tanya lebih detail'), daftar, form);
+  if (!bidangAgen) kotak.insertBefore(el('small', `Daftar model disesuaikan dengan isi video: ${BIDANG[bidang][0]}.`), form);
 
   const teksAwal = input.placeholder;
   let jadwal;
@@ -379,11 +399,6 @@ function kolomTanya({ judul, ringkasan, poin, segmen, topik, kesimpulan, catatan
   }
   cekBatas();
 
-  if (!bidang) kotak.insertBefore(pilihanAgen(() => ({ judul, ringkasan, poin }), a => {
-    agen = `${a.nama}. ${a.instruksi}`;
-    if (!input.disabled) input.placeholder = a.contoh || teksAwal;
-  }, 'Rekomendasikan AI agent untuk video ini'), form);
-
   form.onsubmit = async e => {
     e.preventDefault();
     const pertanyaan = input.value.trim();
@@ -391,6 +406,7 @@ function kolomTanya({ judul, ringkasan, poin, segmen, topik, kesimpulan, catatan
     tombol.disabled = true;
     form.hidden = true;
     input.value = '';
+    const dipilih = model.nilai;
     const jawab = el('div', 'Mencari jawaban…');
     jawab.className = 'tanya-jawab';
     const blok = el('div', '');
@@ -399,9 +415,11 @@ function kolomTanya({ judul, ringkasan, poin, segmen, topik, kesimpulan, catatan
     try {
       const d = await api('/api/tanya', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rangkuman, riwayat, pertanyaan, agen: kotak.agen || agen })
+        body: JSON.stringify({ rangkuman, riwayat, pertanyaan, model: model.nilai })
       });
       susunJawaban(jawab, d.jawaban);
+      const dipakai = MODEL_AI[d.model]?.[0] || d.model;
+      jawab.append(el('small', d.model === dipilih ? `Dijawab oleh ${dipakai}` : `${MODEL_AI[dipilih][0]} sedang tidak tersedia, dijawab oleh ${dipakai}`));
       riwayat.push({ tanya: pertanyaan, jawab: d.jawaban });
     } catch (err) {
       input.value = pertanyaan;
@@ -636,6 +654,20 @@ function dropdown(select) {
 }
 dropdown(sumber);
 render();
+
+// Tab AI Agents: pilih bidang, lalu chat. Riwayat tiap bidang disimpan selama halaman terbuka.
+const chatBidang = {};
+const tombolBidang = Object.entries(BIDANG).map(([kunci, [nama]]) => {
+  const b = el('button', nama);
+  b.type = 'button';
+  b.setAttribute('aria-pressed', false);
+  b.onclick = () => {
+    tombolBidang.forEach(x => x.setAttribute('aria-pressed', x === b));
+    $('agen-chat').replaceChildren(chatBidang[kunci] ||= kolomTanya({}, kunci));
+  };
+  return b;
+});
+$('agen-bidang').append(...tombolBidang);
 
 // Perkiraan kuota Gemini, diperbarui saat tab dibuka dan berkala
 async function muatKuota() {

@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ 'Convert-in: Kompres & Rangkum' if mode == 'publik' else 'Convert-in YT' }}</title>
   <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=8">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=9">
 </head>
 
 <body data-mode="{{ mode }}">
@@ -18,7 +18,7 @@
       <button id="tab-summary" type="button" aria-pressed="{{ 'true' if mode == 'publik' else 'false' }}"
         aria-controls="summary-panel">Rangkum Video</button>
       <button id="tab-compress" type="button" aria-pressed="false" aria-controls="compress-panel">Kompres</button>
-      <button id="tab-agen" type="button" aria-pressed="false" aria-controls="agen-panel">AI Agent</button>
+      <button id="tab-agen" type="button" aria-pressed="false" aria-controls="agen-panel">AI Agents</button>
     </nav>
     <section class="panel" id="panel" aria-labelledby="tab-generate" {% if mode=='publik' %}hidden{% endif %}>
       <div class="row">
@@ -106,17 +106,9 @@
       <div id="compress-result" role="status"></div>
     </section>
     <section class="panel summary-form" id="agen-panel" aria-labelledby="tab-agen" hidden>
-      <label for="agen-bidang">Fokus bidang</label>
-      <input id="agen-bidang" type="text" maxlength="100" list="daftar-bidang"
-        placeholder="Pilih atau ketik, mis. Pemrograman">
-      <datalist id="daftar-bidang">
-        <option value="Pemrograman">
-        <option value="Pendidikan">
-        <option value="Bisnis dan pemasaran">
-        <option value="Desain">
-        <option value="Konten kreator">
-        <option value="Persiapan kerja">
-      </datalist>
+      <span id="agen-label">Pilih fokus bidang</span>
+      <div id="agen-bidang" class="bidang" role="group" aria-labelledby="agen-label"></div>
+      <div id="agen-chat"></div>
     </section>
     {% if donasi %}
     <aside class="panel donasi" aria-labelledby="donasi-judul">
@@ -156,7 +148,7 @@
     {% endif %}
     <p style="text-align:center"><a href="/privasi" style="color:inherit">Kebijakan Privasi</a></p>
   </main>
-  <script src="{{ url_for('static', filename='js/app.js') }}?v=8"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}?v=9"></script>
 </body>
 
 </html>
