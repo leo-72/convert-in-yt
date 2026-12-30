@@ -713,7 +713,7 @@ button,
 .bidang { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px }
 .bidang button { padding: 9px 13px }
 .komposer { border: 1px solid var(--line); border-radius: 18px; padding: 8px; margin-top: 8px; background: var(--bg) }
-.komposer:focus-within { border-color: var(--b) }
+.komposer textarea:focus, .komposer textarea:focus-visible { outline: none }
 .komposer textarea { display: block; width: 100%; box-sizing: border-box; border: 0; background: transparent; color: inherit; font: inherit; resize: vertical; padding: 6px; min-height: 56px }
 .komposer > div { display: flex; justify-content: flex-end; align-items: center; gap: 8px }
 .komposer .kirim { display: grid; place-items: center; padding: 9px 12px }
@@ -725,3 +725,11 @@ button,
 .model-menu span { font-weight: 400; font-size: .78rem; opacity: .8 }
 .model-menu em { font-style: normal; font-size: .75rem; color: var(--b) }
 .model-menu button[aria-pressed=true] { border-color: var(--b); background: rgba(25, 211, 197, .12); color: inherit }
+
+/* isi panjang (blok kode) tidak boleh melebarkan panel */
+.summary-form, .summary-form > div { grid-template-columns: minmax(0, 1fr) }
+#agen-bidang { display: flex; flex-wrap: wrap }
+
+/* scrollbar menyatu dengan tema, berlaku di semua area gulir */
+:root { color-scheme: dark }
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--a) 55%, var(--line)) transparent }

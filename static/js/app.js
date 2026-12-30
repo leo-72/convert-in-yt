@@ -655,6 +655,15 @@ function dropdown(select) {
 dropdown(sumber);
 render();
 
+// Klik di luar menutup semua dropdown (Safari tidak memicu focusout saat tombol diklik)
+document.addEventListener('pointerdown', e => {
+  for (const menu of document.querySelectorAll('.dd .menu, .model-menu')) {
+    if (menu.parentElement.contains(e.target)) continue;
+    menu.hidden = true;
+    menu.parentElement.firstElementChild.setAttribute('aria-expanded', false);
+  }
+});
+
 // Tab AI Agents: pilih bidang, lalu chat. Riwayat tiap bidang disimpan selama halaman terbuka.
 const chatBidang = {};
 const tombolBidang = Object.entries(BIDANG).map(([kunci, [nama]]) => {
