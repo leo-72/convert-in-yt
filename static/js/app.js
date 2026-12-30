@@ -174,14 +174,29 @@ const formatDurasi = detik => {
   return menit ? `${menit} menit ${total % 60} detik` : `${total} detik`;
 };
 function pilihTab(aktif) {
-  for (const [tab, isi] of [['generate', 'panel'], ['summary', 'summary-panel'], ['compress', 'compress-panel']]) {
+  for (const [tab, isi] of [['generate', 'panel'], ['summary', 'summary-panel'], ['compress', 'compress-panel'], ['agen', 'agen-panel']]) {
     $(isi).hidden = tab !== aktif;
     $('tab-' + tab).setAttribute('aria-pressed', tab === aktif);
   }
 }
-for (const tab of ['generate', 'summary', 'compress']) $('tab-' + tab).onclick = () => pilihTab(tab);
+for (const tab of ['generate', 'summary', 'compress', 'agen']) $('tab-' + tab).onclick = () => pilihTab(tab);
 
 const mode = document.body.dataset.mode;
+const chatAgen = {};
+$('agen-panel').append(pilihanAgen(() => {
+  const bidang = $('agen-bidang').value.trim();
+  return bidang && { bidang };
+}, a => {
+  const bidang = $('agen-bidang').value.trim();
+  if (chatAgen.bidang !== bidang + a.nama) {
+    chatAgen.bidang = bidang + a.nama;
+    const chat = kolomTanya({}, bidang);
+    chat.agen = `${a.nama}. ${a.instruksi}`;
+    chat.querySelector('h3').textContent = `Ngobrol dengan ${a.nama}`;
+    chat.querySelector('input').placeholder = a.contoh || 'Tulis pertanyaanmu…';
+    $('agen-chat').replaceChildren(chat);
+  }
+}, 'Cari AI agent'), $('agen-chat'));
 if (mode === 'publik') pilihTab('summary');
 
 const sumber = $('summary-source'), link = $('summary-url'), unggah = $('summary-file');
@@ -228,12 +243,50 @@ function formatTunggu(menit) {
   return [jam && `${jam} Jam`, sisa && `${sisa} Menit`].filter(Boolean).join(' ');
 }
 
+// Kotak bergaya editor kode. Semua isi lewat textContent, aman dari HTML.
+const KATA_KUNCI = 'abstract and as async await break case catch class const continue def default delete do echo elif else enum export extends false final finally fn for foreach from func function if implements import in interface let match namespace new nil not null or package pass private protected public return select static struct super switch this throw true try type use var void where while with yield None True False SELECT FROM WHERE INSERT INTO UPDATE DELETE CREATE TABLE JOIN ON ORDER BY GROUP LIMIT VALUES SET AND OR NOT NULL'.split(' ');
+function kotakKode(bahasa, isi) {
+  const nama = (bahasa || 'teks').toLowerCase();
+  const kotak = el('div', ''), kepala = el('div', ''), salin = el('button', 'Salin'), pre = el('pre', ''), code = el('code', '');
+  kotak.className = 'kode-kotak';
+  salin.type = 'button';
+  salin.onclick = async () => {
+    try { await navigator.clipboard.writeText(isi); salin.textContent = 'Tersalin'; }
+    catch { salin.textContent = 'Gagal menyalin'; }
+    setTimeout(() => { salin.textContent = 'Salin'; }, 1500);
+  };
+  if (['prompt', 'teks', 'text', 'markdown'].includes(nama)) { code.textContent = isi; pre.className = 'bungkus'; }
+  else {
+    const pagar = /^(python|py|bash|sh|shell|ruby|yaml|yml|dockerfile|r)$/.test(nama) ? '#[^\n]*' : /^(sql|lua)$/.test(nama) ? '--[^\n]*' : '\/\/[^\n]*';
+    const pola = new RegExp(`(${pagar}|\\/\\*[\\s\\S]*?\\*\\/|<!--[\\s\\S]*?-->|"(?:\\\\.|[^"\\\\\n])*"|'(?:\\\\.|[^'\\\\\n])*'|\\b\\d+(?:\\.\\d+)?\\b|\\b[A-Za-z_]\\w*\\b)`);
+    isi.split(pola).forEach((t, i) => {
+      const jenis = i % 2 === 0 ? '' : /^["']/.test(t) ? 'k-str' : /^\d/.test(t) ? 'k-num'
+        : /^[A-Za-z_]/.test(t) ? (KATA_KUNCI.includes(t) ? 'k-kunci' : '') : 'k-komen';
+      if (!jenis) return code.append(t);
+      const span = el('span', t); span.className = jenis; code.append(span);
+    });
+  }
+  pre.tabIndex = 0;
+  pre.append(code);
+  kepala.append(el('span', nama), salin);
+  kotak.append(kepala, pre);
+  return kotak;
+}
+
 // Ubah teks jawaban jadi paragraf dan daftar "nama – nilai" (tetap textContent, aman dari HTML)
 function susunJawaban(wadah, teks) {
   let daftar = null;
   wadah.replaceChildren();
-  for (const mentah of teks.replaceAll('**', '').split('\n')) {
-    const baris = mentah.trim();
+  let blok = null;
+  for (const mentah of teks.split('\n')) {
+    const pagar = mentah.trim().match(/^```\s*([\w+#.-]*)/);
+    if (blok) {
+      if (pagar && !pagar[1]) { wadah.append(kotakKode(blok.bahasa, blok.isi.join('\n'))); blok = null; }
+      else blok.isi.push(mentah.replace(/\r$/, ''));
+      continue;
+    }
+    if (pagar) { blok = { bahasa: pagar[1], isi: [] }; daftar = null; continue; }
+    const baris = mentah.replaceAll('**', '').trim();
     if (!baris) continue;
     const butir = baris.match(/^[-*•]\s+(.*)$/);
     if (!butir) {
@@ -251,10 +304,50 @@ function susunJawaban(wadah, teks) {
     if (/^total/i.test(butir[1])) li.className = 'tanya-total';
     daftar.append(li);
   }
+  if (blok) wadah.append(kotakKode(blok.bahasa, blok.isi.join('\n')));
 }
 
-function kolomTanya({ judul, ringkasan, poin, segmen, topik, kesimpulan, catatan }) {
-  const rangkuman = { judul, ringkasan, poin, segmen, topik, kesimpulan, catatan };
+// Tombol minta rekomendasi, lalu daftar agent. Yang pertama ditandai paling direkomendasikan.
+function pilihanAgen(konteks, pilih, label) {
+  const wadah = el('div', ''), tombol = el('button', label), pesan = el('small', ''), daftar = el('div', '');
+  wadah.className = 'agen';
+  daftar.className = 'agen-daftar';
+  tombol.type = 'button';
+  pesan.setAttribute('role', 'status');
+  tombol.onclick = async () => {
+    const isi = konteks();
+    if (!isi) { pesan.textContent = 'Tulis atau pilih bidang dulu.'; return; }
+    tombol.disabled = true;
+    pesan.textContent = 'Mencari agent…';
+    try {
+      const d = await api('/api/agen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ konteks: isi }) });
+      const kartu = d.agen.map((a, i) => {
+        const k = el('button', '');
+        k.type = 'button';
+        k.append(el('strong', a.nama), el('span', a.tugas));
+        if (i === 0) k.append(el('em', '★ Paling direkomendasikan'));
+        k.onclick = () => {
+          kartu.forEach(x => x.setAttribute('aria-pressed', x === k));
+          pilih(a);
+        };
+        return k;
+      });
+      daftar.replaceChildren(...kartu);
+      kartu[0].click();
+      pesan.textContent = '';
+    } catch (e) {
+      pesan.textContent = e.message || 'Gagal. Coba lagi.';
+    } finally {
+      tombol.disabled = false;
+    }
+  };
+  wadah.append(tombol, pesan, daftar);
+  return wadah;
+}
+
+function kolomTanya({ judul, ringkasan, poin, segmen, topik, kesimpulan, catatan }, bidang) {
+  const rangkuman = bidang ? { bidang } : { judul, ringkasan, poin, segmen, topik, kesimpulan, catatan };
+  let agen = '';
   const riwayat = [];
   const kotak = Object.assign(document.createElement('section'), { className: 'tanya' });
   const daftar = Object.assign(document.createElement('div'), { className: 'tanya-daftar' });
@@ -286,6 +379,11 @@ function kolomTanya({ judul, ringkasan, poin, segmen, topik, kesimpulan, catatan
   }
   cekBatas();
 
+  if (!bidang) kotak.insertBefore(pilihanAgen(() => ({ judul, ringkasan, poin }), a => {
+    agen = `${a.nama}. ${a.instruksi}`;
+    if (!input.disabled) input.placeholder = a.contoh || teksAwal;
+  }, 'Rekomendasikan AI agent untuk video ini'), form);
+
   form.onsubmit = async e => {
     e.preventDefault();
     const pertanyaan = input.value.trim();
@@ -301,7 +399,7 @@ function kolomTanya({ judul, ringkasan, poin, segmen, topik, kesimpulan, catatan
     try {
       const d = await api('/api/tanya', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rangkuman, riwayat, pertanyaan })
+        body: JSON.stringify({ rangkuman, riwayat, pertanyaan, agen: kotak.agen || agen })
       });
       susunJawaban(jawab, d.jawaban);
       riwayat.push({ tanya: pertanyaan, jawab: d.jawaban });
@@ -400,6 +498,8 @@ $('summary-form').onsubmit = async e => {
     butir('Poin penting', d.poin);
     rincian('Urutan segmen', d.segmen, true);
     rincian('Pembahasan topik', d.topik);
+    if (d.kode?.length) bagian('Contoh kode', el('small', 'Disusun AI, periksa lagi sebelum dipakai.'),
+      ...d.kode.flatMap(k => [el('h4', k.judul), kotakKode(k.bahasa, k.isi)]));
     if (d.kesimpulan) bagian('Kesimpulan', el('p', d.kesimpulan));
     butir('Catatan keterbatasan', d.catatan);
     $('summary').replaceChildren(hasil, kolomTanya(d));

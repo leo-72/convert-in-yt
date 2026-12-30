@@ -702,3 +702,20 @@ button,
 .jatah progress::-webkit-progress-value { background: linear-gradient(90deg, var(--a), var(--b)); transition: width .4s }
 .jatah progress::-moz-progress-bar { background: var(--a) }
 .jatah .habis strong { color: #ff8a9b }
+.kode-kotak { margin: .5rem 0 1rem; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #0d0b1f; color: #e8e6ff; text-align: left }
+.kode-kotak > div { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-bottom: 1px solid var(--line); font-size: .8rem; color: #aaa4d6 }
+.kode-kotak button { width: auto; margin: 0; padding: 4px 12px; font-size: .8rem }
+.kode-kotak pre { margin: 0; padding: 14px; overflow: auto; max-height: 420px; font: .85rem/1.6 ui-monospace, Consolas, monospace; tab-size: 4; overflow-wrap: normal }
+.kode-kotak pre.bungkus { white-space: pre-wrap; overflow-wrap: anywhere }
+.k-kunci { color: #b7a4ff } .k-str { color: #5ee6da } .k-num { color: #ffb443 } .k-komen { color: #8b86b8; font-style: italic }
+
+.glider { width: calc((100% - 34px) / 4) }
+.tabs:has(#tab-agen[aria-pressed=true]) .glider { transform: translateX(calc(300% + 24px)) }
+[data-mode=publik] .glider { width: calc((100% - 26px) / 3) }
+[data-mode=publik] .tabs:has(#tab-agen[aria-pressed=true]) .glider { transform: translateX(calc(200% + 16px)) }
+.agen { margin: 8px 0 12px }
+.agen-daftar { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; margin-top: 8px }
+.agen-daftar button { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; margin: 0 }
+.agen-daftar span { font-weight: 400; font-size: .8rem }
+.agen-daftar em { font-style: normal; font-size: .75rem; color: var(--b) }
+.agen-daftar button[aria-pressed=true] { border-color: var(--b); background: rgba(25, 211, 197, .12); color: inherit }
