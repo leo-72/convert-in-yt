@@ -537,6 +537,7 @@ const MODEL_AI = {
 };
 // [nama bidang, model yang cocok]; model pertama = paling direkomendasikan
 const BIDANG = {
+  auto: ['Otomatis', ['3.6-flash', '3.5-flash-lite', '4-hydrogen', '3.8-flash', '31b', '3.1-flash-lite']],
   pemrograman: ['Pemrograman', ['3.6-flash', '4-hydrogen', '31b', '3.8-flash', '26b', '3-flash']],
   soal: ['Pengerjaan Soal', ['3.6-flash', '4-hydrogen', '3.5-flash-lite', '31b', '3.8-flash', '26b']],
   pengetahuan: ['Pengetahuan', ['3.5-flash-lite', '3.8-flash', '4-hydrogen', '3-flash', '31b', 'helium']],
@@ -587,7 +588,7 @@ function pemilihModel(bidang) {
   return box;
 }
 
-function kolomTanya({ jenis, judul, ringkasan, poin, segmen, topik, kesimpulan, catatan }, bidangAgen) {
+function kolomTanya({ jenis, judul, ringkasan, poin, segmen, topik, kesimpulan, catatan }, bidangAgen, awal, onSimpan) {
   const rangkuman = bidangAgen ? { bidang: BIDANG[bidangAgen][0] } : { judul, ringkasan, poin, segmen, topik, kesimpulan, catatan };
   const bidang = bidangAgen || bidangVideo({ jenis, judul, ringkasan, poin, topik });
   const riwayat = [], proyek = new Map();
@@ -596,8 +597,8 @@ function kolomTanya({ jenis, judul, ringkasan, poin, segmen, topik, kesimpulan, 
   daftar.setAttribute('aria-live', 'polite');
   const form = Object.assign(document.createElement('form'), { className: 'komposer' });
   const input = Object.assign(document.createElement('textarea'), {
-    rows: 2, maxLength: bidangAgen ? 4000 : 500, required: true,
-    placeholder: bidangAgen ? `Tulis prompt seputar ${BIDANG[bidang][0]}…` : 'Tanya seputar rangkuman di atas…'
+    rows: 1, maxLength: bidangAgen ? 4000 : 500, required: true,
+    placeholder: bidangAgen ? 'Tulis apa saja, santai juga boleh…' : 'Tanya seputar rangkuman di atas…'
   });
   input.setAttribute('aria-label', 'Pertanyaan untuk AI');
   input.onkeydown = e => {
@@ -613,6 +614,44 @@ function kolomTanya({ jenis, judul, ringkasan, poin, segmen, topik, kesimpulan, 
   const lampiran = bidangAgen ? pasangLampiran(form, bawah, input) : null;
   kotak.append(el('h3', bidangAgen ? `Chat AI · ${BIDANG[bidang][0]}` : 'Tanya lebih detail'), daftar, form);
   if (!bidangAgen) kotak.insertBefore(el('small', `Daftar model disesuaikan dengan isi video: ${BIDANG[bidang][0]}.`), form);
+
+  // tombol salin, ulangi, dan ubah di bawah tiap jawaban
+  function aksi(jawab, pertanyaan, teks) {
+    const baris = el('div', '');
+    baris.className = 'aksi';
+    const buat = (nama, fn) => {
+      const b = Object.assign(el('button', nama), { type: 'button' });
+      b.onclick = () => fn(b);
+      baris.append(b);
+    };
+    const isi = () => { input.value = pertanyaan; input.dispatchEvent(new Event('input')); input.focus(); };
+    buat('Salin', b => navigator.clipboard.writeText(teks).then(() => { b.textContent = 'Tersalin'; }));
+    buat('Ulangi', () => { if (!henti) { isi(); form.requestSubmit(); } });
+    buat('Ubah prompt', isi);
+    jawab.after(baris);
+  }
+  let henti = null;
+  input.addEventListener('input', () => {
+    input.style.height = 'auto';
+    input.style.height = `${Math.min(input.scrollHeight, 200)}px`;
+  });
+  const ikonKirim = tombol.innerHTML;
+  tombol.addEventListener('click', e => { if (henti) { e.preventDefault(); henti.abort(); } });
+
+  // muat ulang percakapan tersimpan
+  if (awal) {
+    for (const [nama, f] of awal.proyek || []) proyek.set(nama, f);
+    for (const r of awal.riwayat) {
+      riwayat.push(r);
+      const blok = el('div', ''), jawab = el('div', '');
+      jawab.className = 'tanya-jawab';
+      susunJawaban(jawab, r.tampil || r.jawab);
+      blok.append(el('h4', r.tanya), jawab);
+      daftar.append(blok);
+      lengkapiHasil(jawab, proyek);
+      aksi(jawab, r.tanya, r.jawab);
+    }
+  }
 
   const teksAwal = input.placeholder;
   let jadwal;
@@ -633,9 +672,15 @@ function kolomTanya({ jenis, judul, ringkasan, poin, segmen, topik, kesimpulan, 
   form.onsubmit = async e => {
     e.preventDefault();
     const pertanyaan = input.value.trim();
-    if (!pertanyaan || tombol.disabled) return;
-    tombol.disabled = true;
-    form.hidden = true;
+    if (!pertanyaan || tombol.disabled || henti) return;
+    if (bidangAgen) {  // tombol kirim berubah jadi tombol berhenti
+      henti = new AbortController();
+      tombol.textContent = '■';
+      tombol.setAttribute('aria-label', 'Hentikan');
+    } else {
+      tombol.disabled = true;
+      form.hidden = true;
+    }
     input.value = '';
     const dipilih = model.nilai;
     const jawab = el('div', 'Mencari jawaban…');
@@ -657,25 +702,29 @@ function kolomTanya({ jenis, judul, ringkasan, poin, segmen, topik, kesimpulan, 
       for (const f of terlampir.filter(bisaDibaca))
         proyek.set(f.name, { bahasa: f.name.split('.').pop(), isi: (await f.text()).replace(/\r\n/g, '\n') });
       const d = await api('/api/tanya', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rangkuman, riwayat, pertanyaan, model: model.nilai, berkas, proyek: [...proyek].map(([nama, f]) => ({ nama, isi: f.isi })) })
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: henti?.signal,
+        body: JSON.stringify({ rangkuman, riwayat: riwayat.slice(-4).map(({ tanya, jawab }) => ({ tanya, jawab })), pertanyaan, model: model.nilai, berkas, proyek: [...proyek].map(([nama, f]) => ({ nama, isi: f.isi })) })
       });
       for (const f of d.sumber || []) proyek.set(f.nama, { bahasa: f.nama.split('.').pop(), isi: f.isi.replace(/\r\n/g, '\n') });
-      susunJawaban(jawab, bidangAgen ? terapkanJawaban(d.jawaban, proyek) : d.jawaban);
+      const tampil = bidangAgen ? terapkanJawaban(d.jawaban, proyek) : d.jawaban;
+      susunJawaban(jawab, tampil);
       const dipakai = MODEL_AI[d.model]?.[0] || d.model;
       jawab.append(el('small', d.model === dipilih ? `Dijawab oleh ${dipakai}` : `${MODEL_AI[dipilih][0]} sedang tidak tersedia, dijawab oleh ${dipakai}`));
-      riwayat.push({ tanya: pertanyaan, jawab: d.jawaban });
+      riwayat.push({ tanya: pertanyaan, jawab: d.jawaban, tampil });
       if (bidangAgen) {
         jawab.append(el('small', ` · selesai dalam ${waktu.selesai(d.model)} detik`));
         lengkapiHasil(jawab, proyek);
         lampiran.kosongkan();
+        aksi(jawab, pertanyaan, d.jawaban);
+        onSimpan?.({ riwayat, proyek: [...proyek] });
       }
     } catch (err) {
-      input.value = pertanyaan;
-      jawab.textContent = err.message || 'Gagal menjawab. Coba lagi.';
+      input.value ||= pertanyaan;
+      jawab.textContent = henti?.signal.aborted ? 'Dihentikan.' : err.message || 'Gagal menjawab. Coba lagi.';
       if (err.tunggu) tanyaDibukaPada = Date.now() + err.tunggu * 60000;
     } finally {
       waktu?.henti();
+      if (henti) { tombol.innerHTML = ikonKirim; tombol.setAttribute('aria-label', 'Kirim pertanyaan'); henti = null; }
       tombol.disabled = false;
       form.hidden = false;
       cekBatas();
@@ -914,19 +963,82 @@ document.addEventListener('pointerdown', e => {
   }
 });
 
-// Tab AI Agents: pilih bidang, lalu chat. Riwayat tiap bidang disimpan selama halaman terbuka.
-const chatBidang = {};
+// Tab AI Agents: tata letak chat dengan daftar percakapan (tersimpan di browser ini)
+const KUNCI_CHAT = 'agen-chat-v1';
+let percakapan = [], aktif;
+try { percakapan = JSON.parse(localStorage.getItem(KUNCI_CHAT)) || []; } catch {}
+function simpanChat() {
+  const data = percakapan.filter(c => c.riwayat.length).slice(0, 20);
+  while (data.length) {
+    try { return localStorage.setItem(KUNCI_CHAT, JSON.stringify(data, (k, v) => k === 'kotak' ? undefined : v)); } catch { data.pop(); }  // penuh: buang yang terlama
+  }
+  try { localStorage.removeItem(KUNCI_CHAT); } catch {}
+}
+const SARAN = ['bikinin web portofolio yg keren', 'jelasin materi ini pake bahasa gampang', 'benerin kode aku yg error', 'rapiin tulisan ini'];
+function buatKolom(c) {
+  const k = kolomTanya({}, c.bidang, c.riwayat.length ? c : null, data => {
+    Object.assign(c, data);
+    c.judul = c.riwayat[0].tanya.slice(0, 40);
+    percakapan = [c, ...percakapan.filter(x => x !== c)];
+    simpanChat();
+    tampilDaftar();
+  });
+  const sapa = el('div', ''), saran = el('div', '');
+  sapa.className = 'sapa';
+  saran.className = 'bidang';
+  saran.append(...SARAN.map(t => {
+    const b = Object.assign(el('button', t), { type: 'button' });
+    b.onclick = () => { const i = k.querySelector('textarea'); i.value = t; i.focus(); };
+    return b;
+  }));
+  sapa.append(el('h2', 'Mau dibantu apa hari ini?'), saran);
+  k.querySelector('.tanya-daftar').before(sapa);
+  return k;
+}
+function buka(c) {
+  aktif = c;
+  $('agen-chat').replaceChildren(c.kotak ||= buatKolom(c));
+  tombolBidang.forEach(b => b.setAttribute('aria-pressed', b.dataset.bidang === c.bidang));
+  tampilDaftar();
+}
+function chatBaru(bidang = 'auto') {
+  percakapan = percakapan.filter(c => c.riwayat.length || c.kotak?.querySelector('.tanya-jawab'));
+  const c = { judul: 'Chat baru', bidang, riwayat: [] };
+  percakapan.unshift(c);
+  buka(c);
+}
+function tampilDaftar() {
+  $('agen-riwayat').replaceChildren(...percakapan.map(c => {
+    const baris = el('div', ''), pilih = el('button', c.judul), hapus = el('button', '✕');
+    pilih.type = hapus.type = 'button';
+    hapus.title = 'Hapus percakapan';
+    pilih.setAttribute('aria-pressed', c === aktif);
+    pilih.onclick = () => buka(c);
+    hapus.onclick = () => {
+      percakapan = percakapan.filter(x => x !== c);
+      simpanChat();
+      if (c === aktif) chatBaru(); else tampilDaftar();
+    };
+    baris.append(pilih, hapus);
+    return baris;
+  }));
+}
+for (const c of percakapan) delete c.kotak;
 const tombolBidang = Object.entries(BIDANG).map(([kunci, [nama]]) => {
   const b = el('button', nama);
   b.type = 'button';
-  b.setAttribute('aria-pressed', false);
+  b.dataset.bidang = kunci;
   b.onclick = () => {
-    tombolBidang.forEach(x => x.setAttribute('aria-pressed', x === b));
-    $('agen-chat').replaceChildren(chatBidang[kunci] ||= kolomTanya({}, kunci));
+    if (aktif.riwayat.length || aktif.kotak?.querySelector('.tanya-jawab')) return chatBaru(kunci);
+    aktif.bidang = kunci;
+    delete aktif.kotak;
+    buka(aktif);
   };
   return b;
 });
 $('agen-bidang').append(...tombolBidang);
+$('agen-baru').onclick = () => chatBaru();
+chatBaru();
 
 // Perkiraan kuota Gemini, diperbarui saat tab dibuka dan berkala
 async function muatKuota() {

@@ -792,3 +792,30 @@ figure > video, figure > iframe { pointer-events: none }
 .lihat audio { width: 100% }
 .lihat iframe { width: 100%; height: 72vh; border: 0; background: #fff }
 .lihat pre { max-height: 72vh; overflow: auto; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .85rem }
+
+/* AI Agents: tata letak aplikasi chat */
+main:has(#agen-panel:not([hidden])) { width: min(1200px, 100%) }
+#agen-panel:not([hidden]) { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; align-items: start }
+.agen-sisi { display: flex; flex-direction: column; gap: 12px }
+#agen-riwayat { display: flex; flex-direction: column; gap: 4px; max-height: 60vh; overflow-y: auto }
+#agen-riwayat > div { display: flex; gap: 2px }
+#agen-riwayat button { border-color: transparent; padding: 8px 10px; font-size: .85rem; font-weight: 400 }
+#agen-riwayat button:first-child { flex: 1; min-width: 0; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+#agen-riwayat button[aria-pressed=true] { background: rgba(127, 127, 255, .18); color: inherit }
+.agen-utama { min-width: 0 }
+.agen-utama > .bidang { justify-content: center; margin: 0 0 16px }
+.agen-utama > .bidang button { padding: 6px 12px; font-size: .8rem; border-radius: 99px }
+#agen-chat .tanya > h3 { display: none }
+#agen-chat .tanya { border: 0; max-width: 1000px; margin: 0 auto }
+#agen-chat .komposer { position: sticky; bottom: 10px; z-index: 5; border-radius: 24px }
+.sapa { text-align: center; padding: 48px 0 16px }
+.sapa h2 { margin: 0 0 20px; font-weight: 500 }
+.sapa .bidang { justify-content: center }
+.sapa button { font-weight: 400; font-size: .85rem }
+.tanya:has(.tanya-jawab) .sapa { display: none }
+.aksi { display: flex; gap: 4px; margin: -18px 0 24px }
+.aksi button { border-color: transparent; padding: 4px 9px; font-size: .78rem; font-weight: 400; opacity: .75 }
+@media (max-width: 760px) {
+  #agen-panel:not([hidden]) { grid-template-columns: minmax(0, 1fr) }
+  #agen-riwayat { max-height: 130px }
+}

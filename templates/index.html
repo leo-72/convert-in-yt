@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ 'Convert-in: Kompres & Rangkum' if mode == 'publik' else 'Convert-in YT' }}</title>
   <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=14">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=15">
 </head>
 
 <body data-mode="{{ mode }}">
@@ -106,9 +106,14 @@
       <div id="compress-result" role="status"></div>
     </section>
     <section class="panel summary-form" id="agen-panel" aria-labelledby="tab-agen" hidden>
-      <span id="agen-label">Pilih fokus bidang</span>
-      <div id="agen-bidang" class="bidang" role="group" aria-labelledby="agen-label"></div>
-      <div id="agen-chat"></div>
+      <aside class="agen-sisi">
+        <button type="button" id="agen-baru">＋ Chat baru</button>
+        <div id="agen-riwayat"></div>
+      </aside>
+      <div class="agen-utama">
+        <div id="agen-bidang" class="bidang" role="group" aria-label="Fokus bidang"></div>
+        <div id="agen-chat"></div>
+      </div>
     </section>
     {% if donasi %}
     <aside class="panel donasi" aria-labelledby="donasi-judul">
@@ -148,7 +153,7 @@
     {% endif %}
     <p style="text-align:center"><a href="/privasi" style="color:inherit">Kebijakan Privasi</a></p>
   </main>
-  <script src="{{ url_for('static', filename='js/app.js') }}?v=14"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}?v=15"></script>
 </body>
 
 </html>

@@ -349,7 +349,11 @@ MODEL_AGEN = os.environ.get("GEMINI_MODEL_AGEN") or "gemini-3.5-flash-lite"
 
 PROMPT_PERAN = """Kamu asisten ahli di bidang yang diminta pengguna. Jawab dalam bahasa Indonesia, ringkas dan praktis,
 teks biasa tanpa Markdown (daftar pakai "-"), kecuali kode, perintah, atau prompt: taruh dalam blok ``` berlabel bahasanya.
-Jika tidak tahu, katakan tidak tahu."""
+Jika tidak tahu, katakan tidak tahu.
+Pengguna sering menulis singkat, santai, typo, disingkat, atau campur bahasa. Pahami maksudnya dari konteks percakapan
+dan berkas, lalu langsung kerjakan; jangan mengomentari cara menulisnya. Jika ada detail kecil yang belum disebut, pilih
+asumsi yang wajar dan sebutkan singkat. Bertanyalah (satu pertanyaan saja) hanya jika maksudnya benar-benar bisa berarti
+dua hal yang hasilnya jauh berbeda."""
 
 
 def _panggil_agen(sistem, teks, pilihan=None, lampiran=()):
