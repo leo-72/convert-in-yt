@@ -8,6 +8,7 @@ from ringkas import GagalRangkum, kuota, rangkum, rangkum_file, tanya
 import json
 import math
 from kompres import MB, GagalKompres, kompres
+from lampiran import jadi_parts
 from urllib.request import urlopen
 
 app = Flask(__name__)
@@ -492,8 +493,17 @@ def tanya_lanjutan():
         for x in (lama if isinstance(lama, list) else [])[-4:]
         if isinstance(x, dict)
     ]
+    berkas = data.get("berkas") or []
+    if berkas and ("bidang" not in rangkuman or not isinstance(berkas, list) or len(berkas) > 5
+                   or not all(isinstance(f, dict) for f in berkas)
+                   or sum(len(str(f.get("data") or "")) for f in berkas) > 14 * MB):
+        return jsonify(error="Lampiran maksimal 5 file, total 10 MB."), 400
     try:
-        return jsonify(**tanya(rangkuman, pertanyaan, lama, str(data.get("model") or "")))
+        lampiran = jadi_parts(berkas)
+    except ValueError as e:
+        return jsonify(error=str(e)), 400
+    try:
+        return jsonify(**tanya(rangkuman, pertanyaan, lama, str(data.get("model") or ""), lampiran))
     except GagalRangkum as e:
         app.logger.error("Tanya lanjutan gagal: %s (%s)", e, e.__cause__)
         return jsonify(error=str(e)), 502

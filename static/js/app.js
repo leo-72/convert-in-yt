@@ -228,12 +228,114 @@ function formatTunggu(menit) {
   return [jam && `${jam} Jam`, sisa && `${sisa} Menit`].filter(Boolean).join(' ');
 }
 
+// Tombol lampirkan file; mengembalikan fungsi pembaca file (base64) untuk dikirim
+function pasangLampiran(form, bawah) {
+  let file = [];
+  const pilih = Object.assign(document.createElement('input'), { type: 'file', multiple: true, hidden: true });
+  const tombol = Object.assign(el('button', '📎 File'), { type: 'button', className: 'lampir' });
+  const daftar = el('div', '');
+  daftar.className = 'lampiran';
+  const tampil = () => daftar.replaceChildren(...file.map(f => {
+    const b = Object.assign(el('button', `${f.name} ✕`), { type: 'button', title: 'Hapus lampiran' });
+    b.onclick = () => { file = file.filter(x => x !== f); tampil(); };
+    return b;
+  }));
+  tombol.onclick = () => pilih.click();
+  pilih.onchange = () => {
+    const baru = [...file, ...pilih.files];
+    pilih.value = '';
+    if (baru.length > 5 || baru.reduce((n, f) => n + f.size, 0) > 10 * 1024 * 1024)
+      return daftar.replaceChildren(el('small', 'Maksimal 5 file, total 10 MB.'));
+    file = baru;
+    tampil();
+  };
+  form.prepend(daftar);
+  bawah.prepend(tombol, pilih);
+  return () => Promise.all(file.map(f => new Promise((ok, gagal) => {
+    const r = new FileReader();
+    r.onload = () => ok({ nama: f.name, data: r.result.split(',')[1] || '' });
+    r.onerror = () => gagal(new Error(`Gagal membaca ${f.name}`));
+    r.readAsDataURL(f);
+  })));
+}
+
+function unduh(nama, blob) {
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: nama });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// ZIP tanpa kompresi, cukup untuk file teks
+function buatZip(files) {
+  const enc = new TextEncoder(), isiZip = [], indeks = [];
+  const crc = d => { let c = -1; for (const x of d) { c ^= x; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1)); } return ~c >>> 0; };
+  const rekam = (...n) => new Uint8Array(n.flatMap(([v, b]) => Array.from({ length: b }, (_, i) => (v >>> (8 * i)) & 255)));
+  let posisi = 0, ukuranIndeks = 0;
+  for (const f of files) {
+    const nama = enc.encode(f.nama), data = enc.encode(f.isi + '\n');
+    const umum = [[20, 2], [0x800, 2], [0, 2], [0, 2], [33, 2], [crc(data), 4], [data.length, 4], [data.length, 4], [nama.length, 2], [0, 2]];
+    const lokal = rekam([0x04034b50, 4], ...umum);
+    const pusat = rekam([0x02014b50, 4], [20, 2], ...umum, [0, 2], [0, 2], [0, 2], [0, 4], [posisi, 4]);
+    isiZip.push(lokal, nama, data);
+    indeks.push(pusat, nama);
+    posisi += lokal.length + nama.length + data.length;
+    ukuranIndeks += pusat.length + nama.length;
+  }
+  const akhir = rekam([0x06054b50, 4], [0, 4], [files.length, 2], [files.length, 2], [ukuranIndeks, 4], [posisi, 4], [0, 2]);
+  return new Blob([...isiZip, ...indeks, akhir], { type: 'application/zip' });
+}
+
+// Tambah tombol unduh per file, unduh ZIP, dan preview HTML di samping kode
+function lengkapiHasil(jawab) {
+  const akhiran = { javascript: 'js', python: 'py', markdown: 'md', bash: 'sh', text: 'txt', teks: 'txt' };
+  const kotak = [...jawab.querySelectorAll('.kode-kotak')];
+  const files = kotak.map((k, i) => {
+    const { nama, bahasa, isi } = k.berkas;
+    const bersih = (nama || '').split('/').filter(x => x && x !== '.' && x !== '..').join('/');
+    const f = { nama: bersih || `kode-${i + 1}.${akhiran[bahasa] || bahasa}`, bernama: !!bersih, bahasa, isi };
+    if (bersih) k.firstChild.firstChild.textContent = bersih;
+    const b = Object.assign(el('button', 'Unduh'), { type: 'button' });
+    b.onclick = () => unduh(f.nama.split('/').pop(), new Blob([isi]));
+    k.firstChild.append(b);
+    return f;
+  });
+  const untukZip = files.some(f => f.bernama) ? files.filter(f => f.bernama) : files;
+  if (untukZip.length > 1 || untukZip.some(f => f.bernama)) {
+    const b = Object.assign(el('button', `⬇ Unduh ZIP (${untukZip.length} file)`), { type: 'button' });
+    b.onclick = () => unduh('hasil-ai.zip', buatZip(untukZip));
+    jawab.append(b);
+  }
+  const html = files.find(f => ['html', 'svg'].includes(f.bahasa) && !f.nama.endsWith('.blade.php'));
+  if (!html) return;
+  let halaman = html.isi;
+  for (const [bahasa, tag] of [['css', 'style'], ['javascript', 'script'], ['js', 'script']]) {
+    for (const f of files.filter(x => x.bahasa === bahasa)) {
+      const dasar = f.nama.split('/').pop().replace(/[.[\]]/g, '\\$&');
+      const rujukan = new RegExp(tag === 'style' ? `<link[^>]*${dasar}[^>]*>` : `<script[^>]*src=[^>]*${dasar}[^>]*>\\s*</script>`, 'i');
+      const sisip = `<${tag}>${f.isi}</${tag}>`;
+      halaman = rujukan.test(halaman) ? halaman.replace(rujukan, () => sisip) : halaman + sisip;
+    }
+  }
+  // tautan #bagian cukup menggulir, jangan memuat halaman lain di dalam preview
+  halaman += `<script>addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(a){e.preventDefault();document.getElementById(a.hash.slice(1))?.scrollIntoView()}})</` + 'script>';
+  const kiri = el('div', ''), kanan = el('div', ''), bingkai = el('iframe', '');
+  kiri.append(...jawab.childNodes);
+  bingkai.setAttribute('sandbox', 'allow-scripts');  // terisolasi dari situs ini
+  bingkai.title = 'Preview hasil kode';
+  bingkai.srcdoc = halaman;
+  kanan.className = 'preview';
+  kanan.append(el('strong', 'Preview'), bingkai);
+  jawab.classList.add('ada-preview');
+  jawab.append(kiri, kanan);
+}
+
 // Kotak bergaya editor kode. Semua isi lewat textContent, aman dari HTML.
 const KATA_KUNCI = 'abstract and as async await break case catch class const continue def default delete do echo elif else enum export extends false final finally fn for foreach from func function if implements import in interface let match namespace new nil not null or package pass private protected public return select static struct super switch this throw true try type use var void where while with yield None True False SELECT FROM WHERE INSERT INTO UPDATE DELETE CREATE TABLE JOIN ON ORDER BY GROUP LIMIT VALUES SET AND OR NOT NULL'.split(' ');
-function kotakKode(bahasa, isi) {
+function kotakKode(bahasa, isi, berkas) {
   const nama = (bahasa || 'teks').toLowerCase();
   const kotak = el('div', ''), kepala = el('div', ''), salin = el('button', 'Salin'), pre = el('pre', ''), code = el('code', '');
   kotak.className = 'kode-kotak';
+  kotak.berkas = { nama: berkas, bahasa: nama, isi };
   salin.type = 'button';
   salin.onclick = async () => {
     try { await navigator.clipboard.writeText(isi); salin.textContent = 'Tersalin'; }
@@ -264,13 +366,13 @@ function susunJawaban(wadah, teks) {
   wadah.replaceChildren();
   let blok = null;
   for (const mentah of teks.split('\n')) {
-    const pagar = mentah.trim().match(/^```\s*([\w+#.-]*)/);
+    const pagar = mentah.trim().match(/^```\s*([\w+#.-]*)\s*([\w.\/\[\]-]*)/);
     if (blok) {
-      if (pagar && !pagar[1]) { wadah.append(kotakKode(blok.bahasa, blok.isi.join('\n'))); blok = null; }
+      if (pagar && !pagar[1]) { wadah.append(kotakKode(blok.bahasa, blok.isi.join('\n'), blok.nama)); blok = null; }
       else blok.isi.push(mentah.replace(/\r$/, ''));
       continue;
     }
-    if (pagar) { blok = { bahasa: pagar[1], isi: [] }; daftar = null; continue; }
+    if (pagar) { blok = { bahasa: pagar[1], nama: pagar[2], isi: [] }; daftar = null; continue; }
     const baris = mentah.replaceAll('**', '').trim();
     if (!baris) continue;
     const butir = baris.match(/^[-*•]\s+(.*)$/);
@@ -289,7 +391,7 @@ function susunJawaban(wadah, teks) {
     if (/^total/i.test(butir[1])) li.className = 'tanya-total';
     daftar.append(li);
   }
-  if (blok) wadah.append(kotakKode(blok.bahasa, blok.isi.join('\n')));
+  if (blok) wadah.append(kotakKode(blok.bahasa, blok.isi.join('\n'), blok.nama));
 }
 
 // Model chat free tier sesuai panduan Excel. ID harus cocok dengan LIMIT_MODEL di ringkas.py.
@@ -380,6 +482,7 @@ function kolomTanya({ jenis, judul, ringkasan, poin, segmen, topik, kesimpulan, 
   const bawah = el('div', '');
   bawah.append(model, tombol);
   form.append(input, bawah);
+  const lampiran = bidangAgen ? pasangLampiran(form, bawah) : null;
   kotak.append(el('h3', bidangAgen ? `Chat AI · ${BIDANG[bidang][0]}` : 'Tanya lebih detail'), daftar, form);
   if (!bidangAgen) kotak.insertBefore(el('small', `Daftar model disesuaikan dengan isi video: ${BIDANG[bidang][0]}.`), form);
 
@@ -413,14 +516,16 @@ function kolomTanya({ jenis, judul, ringkasan, poin, segmen, topik, kesimpulan, 
     blok.append(el('h4', pertanyaan), jawab);
     daftar.append(blok);
     try {
+      const berkas = lampiran ? await lampiran() : [];
       const d = await api('/api/tanya', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rangkuman, riwayat, pertanyaan, model: model.nilai })
+        body: JSON.stringify({ rangkuman, riwayat, pertanyaan, model: model.nilai, berkas })
       });
       susunJawaban(jawab, d.jawaban);
       const dipakai = MODEL_AI[d.model]?.[0] || d.model;
       jawab.append(el('small', d.model === dipilih ? `Dijawab oleh ${dipakai}` : `${MODEL_AI[dipilih][0]} sedang tidak tersedia, dijawab oleh ${dipakai}`));
       riwayat.push({ tanya: pertanyaan, jawab: d.jawaban });
+      if (bidangAgen) lengkapiHasil(jawab);
     } catch (err) {
       input.value = pertanyaan;
       jawab.textContent = err.message || 'Gagal menjawab. Coba lagi.';

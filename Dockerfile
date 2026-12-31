@@ -8,7 +8,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt gunicorn==23.0.0
 
-COPY app.py ringkas.py kompres.py ./
+COPY app.py ringkas.py kompres.py lampiran.py ./
 COPY templates templates
 COPY static static
 

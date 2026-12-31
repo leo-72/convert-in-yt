@@ -352,13 +352,13 @@ teks biasa tanpa Markdown (daftar pakai "-"), kecuali kode, perintah, atau promp
 Jika tidak tahu, katakan tidak tahu."""
 
 
-def _panggil_agen(sistem, teks, pilihan=None):
+def _panggil_agen(sistem, teks, pilihan=None, lampiran=()):
     key = os.environ.get("GEMINI_API_KEY")
     if not key:
         raise GagalRangkum("GEMINI_API_KEY belum diatur (lihat README).")
     body = {
         "systemInstruction": {"parts": [{"text": sistem}]},
-        "contents": [{"role": "user", "parts": [{"text": teks}]}],
+        "contents": [{"role": "user", "parts": [*lampiran, {"text": teks}]}],
     }
     # Model pilihan pengguna dicoba dulu; sisanya cadangan
     data = _kirim([pilihan or MODEL_AGEN, MODEL_AGEN, "gemma-4-31b-it", "gemma-4-26b-a4b-it", "gemini-3.6-flash",
@@ -373,11 +373,14 @@ def _panggil_agen(sistem, teks, pilihan=None):
     return jawaban, data["_model"]
 
 
-def tanya(rangkuman, pertanyaan, riwayat, model=""):
+def tanya(rangkuman, pertanyaan, riwayat, model="", lampiran=()):
     sistem = PROMPT_PERAN if "bidang" in rangkuman else PROMPT_TANYA
     if "bidang" in rangkuman:
         sistem += f"\nBidang fokus: {str(rangkuman['bidang'])[:100]}."
+        sistem += ("\nAplikasi ini bisa membuat file dan ZIP dari blok kode. Jika diminta membuat file, folder, atau ZIP, "
+                   "tulis tiap file LENGKAP dalam blok berpembuka ```bahasa path/nama.ext (contoh ```css aset/style.css). "
+                   "Untuk halaman web, sediakan file HTML agar bisa di-preview.")
     isi = json.dumps({"rangkuman": rangkuman, "riwayat": riwayat}, ensure_ascii=False)
     jawaban, dipakai = _panggil_agen(sistem, f"{isi}\n\nPertanyaan: {pertanyaan}",
-                                     model if model in LIMIT_MODEL else None)
+                                     model if model in LIMIT_MODEL else None, lampiran)
     return {"jawaban": jawaban, "model": dipakai}
