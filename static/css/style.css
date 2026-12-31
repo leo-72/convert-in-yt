@@ -813,7 +813,7 @@ main:has(#agen-panel:not([hidden])) { width: min(1200px, 100%) }
 .sapa .bidang { justify-content: center }
 .sapa button { font-weight: 400; font-size: .85rem }
 .tanya:has(.tanya-jawab) .sapa { display: none }
-.aksi { display: flex; gap: 4px; margin: -18px 0 24px }
+.aksi { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0 }
 .aksi button { border-color: transparent; padding: 4px 9px; font-size: .78rem; font-weight: 400; opacity: .75 }
 @media (max-width: 760px) {
   #agen-panel:not([hidden]) { grid-template-columns: minmax(0, 1fr) }
