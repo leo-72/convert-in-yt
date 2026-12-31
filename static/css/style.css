@@ -762,3 +762,33 @@ button,
 figcaption { font-size: .72rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
 .komposer .lampiran figure button { position: absolute; top: 4px; right: 4px; padding: 2px 7px; background: var(--bg) }
 .galeri { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-bottom: 6px }
+
+/* jarak antar elemen di AI Agents dan tanya rangkuman */
+.tanya > h3 { margin-bottom: 18px }
+.tanya-daftar > div { margin-bottom: 28px }
+.tanya-daftar h4 { margin-bottom: 16px }
+.tanya-jawab > button, .ada-preview > div > button { margin-top: 16px }
+.tanya-jawab small { line-height: 2 }
+.komposer { padding: 14px; margin-top: 20px }
+.komposer .lampiran:not(:empty) { gap: 14px; padding-bottom: 14px; margin-bottom: 12px; border-bottom: 1px solid var(--line) }
+.komposer textarea { padding: 8px 6px }
+.komposer > div:not(.lampiran) { gap: 12px }
+.lampiran figure > figcaption, .galeri figure > figcaption { margin-top: 6px }
+.galeri { gap: 14px; margin-bottom: 12px }
+#agen-label { display: block; margin-bottom: 4px }
+.bidang { gap: 10px }
+.preview { gap: 10px }
+
+/* klik lampiran untuk melihat lebih besar */
+.lampiran figure, .galeri figure { cursor: zoom-in }
+figure > video, figure > iframe { pointer-events: none }
+.lihat { box-sizing: border-box; width: min(960px, 94vw); max-height: 90vh; padding: 18px; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 18px }
+.lihat::backdrop { background: #000b }
+.lihat > div { display: flex; align-items: center; gap: 14px; margin-bottom: 14px }
+.lihat strong { margin-right: auto; overflow-wrap: anywhere }
+.lihat a { color: var(--b) }
+.lihat button { padding: 6px 12px }
+.lihat img, .lihat video { display: block; max-width: 100%; max-height: 72vh; margin: auto }
+.lihat audio { width: 100% }
+.lihat iframe { width: 100%; height: 72vh; border: 0; background: #fff }
+.lihat pre { max-height: 72vh; overflow: auto; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .85rem }

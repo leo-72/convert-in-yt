@@ -251,6 +251,30 @@ function hitungMundur(wadah, model, panjang) {
   };
 }
 
+// Tampilan besar sebuah lampiran; tutup dengan ✕, Esc, atau klik di luar
+function lihatFile(f) {
+  const d = el('dialog', ''), kepala = el('div', ''), url = URL.createObjectURL(f);
+  const jenis = f.type.split('/')[0];
+  d.className = 'lihat';
+  let isi;
+  if (jenis === 'image') isi = Object.assign(el('img', ''), { src: url, alt: f.name });
+  else if (jenis === 'video' || jenis === 'audio') isi = Object.assign(el(jenis, ''), { src: url, controls: true });
+  else if (f.type === 'application/pdf') isi = Object.assign(el('iframe', ''), { src: url, title: f.name });
+  else if (bisaDibaca(f)) {
+    isi = el('pre', 'Memuat…');
+    f.text().then(t => { isi.textContent = t.slice(0, 200000); });
+  } else isi = el('p', 'Isi file ini tidak bisa ditampilkan di browser. Unduh untuk membukanya.');
+  const ambil = Object.assign(el('a', 'Unduh'), { href: url, download: f.name });
+  const tutup = Object.assign(el('button', '✕'), { type: 'button', title: 'Tutup' });
+  tutup.onclick = () => d.close();
+  kepala.append(el('strong', `${f.name} · ${Math.max(1, Math.round(f.size / 1024))} KB`), ambil, tutup);
+  d.append(kepala, isi);
+  d.onclick = e => { if (e.target === d) d.close(); };
+  d.onclose = () => { d.remove(); URL.revokeObjectURL(url); };
+  document.body.append(d);
+  d.showModal();
+}
+
 // Kartu preview lampiran: gambar/video/audio/PDF/teks ditampilkan isinya
 function kartuFile(f) {
   const kartu = el('figure', ''), url = URL.createObjectURL(f);
@@ -264,6 +288,10 @@ function kartuFile(f) {
     f.slice(0, 600).text().then(t => { isi.textContent = t; });
   } else isi = el('div', '📄');
   kartu.append(isi, el('figcaption', f.name));
+  kartu.tabIndex = 0;
+  kartu.title = 'Klik untuk melihat lebih besar';
+  kartu.onclick = e => { if (!e.target.closest('button, audio')) lihatFile(f); };
+  kartu.onkeydown = e => { if (e.key === 'Enter' && e.target === kartu) lihatFile(f); };
   return kartu;
 }
 
