@@ -228,6 +228,29 @@ function formatTunggu(menit) {
   return [jam && `${jam} Jam`, sisa && `${sisa} Menit`].filter(Boolean).join(' ');
 }
 
+// Estimasi waktu jawab: tebakan awal, lalu disesuaikan dengan durasi nyata tiap model
+const lamaModel = {};
+function hitungMundur(wadah, model, panjang) {
+  const mulai = Date.now();
+  let perkiraan = Math.round(lamaModel[model] || (/lite/.test(model) ? 8 : /gemma/.test(model) ? 30 : 20) + panjang / 200);
+  const berjalan = () => Math.round((Date.now() - mulai) / 1000);
+  const tampil = () => {
+    const sisa = perkiraan - berjalan();
+    wadah.textContent = sisa > 0 ? `Mencari jawaban… estimasi selesai ±${sisa} detik lagi`
+      : `Sedikit lebih lama dari perkiraan… sudah ${berjalan()} detik`;
+  };
+  const jadwal = setInterval(tampil, 1000);
+  tampil();
+  return {
+    lampiran(berkas) {  // ±5 detik tambahan per MB lampiran
+      perkiraan += Math.round(berkas.reduce((n, f) => n + f.data.length, 0) / 1400000 * 5);
+      tampil();
+    },
+    selesai(dipakai) { clearInterval(jadwal); return lamaModel[dipakai] = Math.max(1, berjalan()); },
+    henti: () => clearInterval(jadwal)
+  };
+}
+
 // Tombol lampirkan file; mengembalikan fungsi pembaca file (base64) untuk dikirim
 function pasangLampiran(form, bawah) {
   let file = [];
@@ -251,12 +274,14 @@ function pasangLampiran(form, bawah) {
   };
   form.prepend(daftar);
   bawah.prepend(tombol, pilih);
-  return () => Promise.all(file.map(f => new Promise((ok, gagal) => {
+  const baca = () => Promise.all(file.map(f => new Promise((ok, gagal) => {
     const r = new FileReader();
     r.onload = () => ok({ nama: f.name, data: r.result.split(',')[1] || '' });
     r.onerror = () => gagal(new Error(`Gagal membaca ${f.name}`));
     r.readAsDataURL(f);
   })));
+  baca.kosongkan = () => { file = []; tampil(); };
+  return baca;
 }
 
 function unduh(nama, blob) {
@@ -300,7 +325,12 @@ function lengkapiHasil(jawab) {
     return f;
   });
   const untukZip = files.some(f => f.bernama) ? files.filter(f => f.bernama) : files;
-  if (untukZip.length > 1 || untukZip.some(f => f.bernama)) {
+  if (untukZip.length === 1 && untukZip[0].bernama) {
+    const [f] = untukZip, nama = f.nama.split('/').pop();
+    const b = Object.assign(el('button', `⬇ Unduh ${nama}`), { type: 'button' });
+    b.onclick = () => unduh(nama, new Blob([f.isi]));
+    jawab.append(b);
+  } else if (untukZip.length > 1) {
     const b = Object.assign(el('button', `⬇ Unduh ZIP (${untukZip.length} file)`), { type: 'button' });
     b.onclick = () => unduh('hasil-ai.zip', buatZip(untukZip));
     jawab.append(b);
@@ -318,6 +348,7 @@ function lengkapiHasil(jawab) {
   }
   // tautan #bagian cukup menggulir, jangan memuat halaman lain di dalam preview
   halaman += `<script>addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(a){e.preventDefault();document.getElementById(a.hash.slice(1))?.scrollIntoView()}})</` + 'script>';
+  halaman += '<style>*{scrollbar-width:thin;scrollbar-color:#6a55c8 transparent}</style>';
   const kiri = el('div', ''), kanan = el('div', ''), bingkai = el('iframe', '');
   kiri.append(...jawab.childNodes);
   bingkai.setAttribute('sandbox', 'allow-scripts');  // terisolasi dari situs ini
@@ -515,8 +546,10 @@ function kolomTanya({ jenis, judul, ringkasan, poin, segmen, topik, kesimpulan, 
     const blok = el('div', '');
     blok.append(el('h4', pertanyaan), jawab);
     daftar.append(blok);
+    const waktu = bidangAgen ? hitungMundur(jawab, dipilih, pertanyaan.length) : null;
     try {
       const berkas = lampiran ? await lampiran() : [];
+      waktu?.lampiran(berkas);
       const d = await api('/api/tanya', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ rangkuman, riwayat, pertanyaan, model: model.nilai, berkas })
@@ -525,12 +558,17 @@ function kolomTanya({ jenis, judul, ringkasan, poin, segmen, topik, kesimpulan, 
       const dipakai = MODEL_AI[d.model]?.[0] || d.model;
       jawab.append(el('small', d.model === dipilih ? `Dijawab oleh ${dipakai}` : `${MODEL_AI[dipilih][0]} sedang tidak tersedia, dijawab oleh ${dipakai}`));
       riwayat.push({ tanya: pertanyaan, jawab: d.jawaban });
-      if (bidangAgen) lengkapiHasil(jawab);
+      if (bidangAgen) {
+        jawab.append(el('small', ` · selesai dalam ${waktu.selesai(d.model)} detik`));
+        lengkapiHasil(jawab);
+        lampiran.kosongkan();
+      }
     } catch (err) {
       input.value = pertanyaan;
       jawab.textContent = err.message || 'Gagal menjawab. Coba lagi.';
       if (err.tunggu) tanyaDibukaPada = Date.now() + err.tunggu * 60000;
     } finally {
+      waktu?.henti();
       tombol.disabled = false;
       form.hidden = false;
       cekBatas();

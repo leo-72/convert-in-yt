@@ -750,3 +750,6 @@ button,
 .kode-kotak > div > span { margin-right: auto }
 .tanya-jawab > button, .ada-preview > div > button { display: block; margin-top: 10px }
 .kode-kotak > div > button:last-child { display: inline-block; margin: 0 0 0 6px }
+
+/* pesan pengguna di kanan, jawaban AI di kiri */
+#agen-panel .tanya-daftar h4 { width: fit-content; max-width: 80%; margin-left: auto; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid color-mix(in srgb, var(--a) 60%, transparent); background: color-mix(in srgb, var(--a) 30%, var(--panel)); border-radius: 18px 18px 4px 18px; padding: 10px 14px }
