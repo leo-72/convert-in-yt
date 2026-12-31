@@ -828,3 +828,20 @@ main:has(#agen-panel:not([hidden])) { width: min(1200px, 100%) }
 #agen-lipat { display: block; margin-bottom: 14px; padding: 6px 12px; font-size: .8rem }
 @media (max-width: 760px) { .agen-sisi { position: static } }
 #agen-panel #agen-lipat { width: fit-content; justify-self: start }
+
+/* jawaban AI Agents bergaya dokumen */
+.tanya-jawab.md { line-height: 1.7 }
+.tanya-jawab.md p { margin: 0 0 .9rem }
+.tanya-jawab.md h3, .tanya-jawab.md h5 { margin: 1.4rem 0 .6rem; font-size: 1.1rem }
+.tanya-jawab.md h5 { font-size: 1rem }
+.tanya-jawab.md ul { list-style: disc }
+.tanya-jawab.md ul, .tanya-jawab.md ol { margin: 0 0 .9rem; padding-left: 1.4rem }
+.tanya-jawab.md li { display: list-item; border: 0; padding: 2px 0 }
+.tanya-jawab.md li.anak { margin-left: 1.4rem }
+.tanya-jawab.md li strong { margin: 0; text-align: inherit }
+.tanya-jawab.md :not(pre) > code { padding: 1px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); font-size: .9em }
+.tanya-jawab.md a { color: var(--b) }
+.tanya-jawab.md hr { border: 0; border-top: 1px solid var(--line); margin: 1.2rem 0 }
+.md-tabel { overflow-x: auto; margin-bottom: .9rem }
+.md-tabel table { border-collapse: collapse; width: 100% }
+.md-tabel th, .md-tabel td { border: 1px solid var(--line); padding: 7px 10px; text-align: left }

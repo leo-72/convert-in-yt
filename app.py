@@ -490,7 +490,7 @@ def tanya_lanjutan():
         return jsonify(error="Rangkuman tidak valid. Rangkum ulang videonya."), 400
     lama = [
         {k: str(x.get(k, ""))[:8000] for k in ("tanya", "jawab")}
-        for x in (lama if isinstance(lama, list) else [])[-4:]
+        for x in (lama if isinstance(lama, list) else [])[-(8 if isinstance(rangkuman, dict) and "bidang" in rangkuman else 4):]
         if isinstance(x, dict)
     ]
     berkas = data.get("berkas") or []

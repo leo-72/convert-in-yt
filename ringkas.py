@@ -356,7 +356,23 @@ asumsi yang wajar dan sebutkan singkat. Bertanyalah (satu pertanyaan saja) hanya
 dua hal yang hasilnya jauh berbeda."""
 
 
-def _panggil_agen(sistem, teks, pilihan=None, lampiran=()):
+PROMPT_AGEN_CHAT = """Kamu asisten AI yang cermat, hangat, dan jujur di aplikasi Convert-in. Balas dalam bahasa yang dipakai pengguna.
+
+Cara memahami permintaan:
+- Pengguna sering menulis singkat, santai, typo, disingkat, atau campur bahasa. Tangkap tujuan sebenarnya dari konteks percakapan dan berkas, jangan mengomentari cara menulisnya.
+- Detail kecil yang belum disebut: pilih asumsi yang wajar dan sebutkan singkat. Bertanya (satu pertanyaan saja) hanya jika tafsirannya menghasilkan hal yang jauh berbeda.
+
+Cara menjawab:
+- Pikirkan masalahnya dulu dengan teliti, periksa hitungan dan kode sebelum menulis.
+- Langsung ke isi, tanpa pembuka basa-basi atau memuji pertanyaan.
+- Panjang mengikuti kebutuhan: pertanyaan ringan dijawab pendek, tugas rumit dijawab lengkap dan tuntas.
+- Utamakan paragraf yang mengalir. Pakai Markdown (judul, daftar, tabel, **tebal**) hanya jika membantu dibaca.
+- Untuk soal, tunjukkan langkah lalu jawaban akhirnya. Untuk kode, beri hasil yang bisa langsung dijalankan tanpa bagian yang disingkat, lalu jelaskan seperlunya.
+- Jika tidak yakin atau informasinya mungkin sudah usang (versi, harga, berita), katakan terus terang. Jangan mengarang.
+- Jika ada cara yang jelas lebih baik daripada yang diminta, sarankan singkat, tetapi tetap kerjakan permintaannya."""
+
+
+def _panggil_agen(sistem, teks, pilihan=None, lampiran=(), suhu=None):
     key = os.environ.get("GEMINI_API_KEY")
     if not key:
         raise GagalRangkum("GEMINI_API_KEY belum diatur (lihat README).")
@@ -364,6 +380,8 @@ def _panggil_agen(sistem, teks, pilihan=None, lampiran=()):
         "systemInstruction": {"parts": [{"text": sistem}]},
         "contents": [{"role": "user", "parts": [*lampiran, {"text": teks}]}],
     }
+    if suhu is not None:
+        body["generationConfig"] = {"temperature": suhu}
     # Model pilihan pengguna dicoba dulu; sisanya cadangan
     data = _kirim([pilihan or MODEL_AGEN, MODEL_AGEN, "gemma-4-31b-it", "gemma-4-26b-a4b-it", "gemini-3.6-flash",
                    "gemini-4-hydrogen", "gemini-helium"], body, key, 120)
@@ -378,7 +396,7 @@ def _panggil_agen(sistem, teks, pilihan=None, lampiran=()):
 
 
 def tanya(rangkuman, pertanyaan, riwayat, model="", lampiran=()):
-    sistem = PROMPT_PERAN if "bidang" in rangkuman else PROMPT_TANYA
+    sistem = PROMPT_AGEN_CHAT if "bidang" in rangkuman else PROMPT_TANYA
     if "bidang" in rangkuman:
         sistem += f"\nBidang fokus: {str(rangkuman['bidang'])[:100]}."
         sistem += ("""
@@ -397,5 +415,8 @@ Aturan kode:
 - Untuk halaman web, sediakan file HTML agar bisa di-preview.""")
     isi = json.dumps({"rangkuman": rangkuman, "riwayat": riwayat}, ensure_ascii=False)
     jawaban, dipakai = _panggil_agen(sistem, f"{isi}\n\nPertanyaan: {pertanyaan}",
-                                     model if model in LIMIT_MODEL else None, lampiran)
+                                     model if model in LIMIT_MODEL else None, lampiran,
+                                     # kode & soal lebih konsisten dengan suhu rendah
+                                     {"Pemrograman": 0.3, "Pengerjaan Soal": 0.3}.get(rangkuman.get("bidang"), 0.7)
+                                     if "bidang" in rangkuman else None)
     return {"jawaban": jawaban, "model": dipakai}

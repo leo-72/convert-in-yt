@@ -489,6 +489,72 @@ function kotakKode(bahasa, isi, berkas) {
 }
 
 // Ubah teks jawaban jadi paragraf dan daftar "nama – nilai" (tetap textContent, aman dari HTML)
+// Markdown ringkas untuk jawaban AI Agents; semua teks dipasang sebagai textContent (aman dari HTML)
+function teksKaya(wadah, teks) {
+  for (const bagian of teks.split(/(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\(https?:\/\/[^\s)]+\)|\*[^*\s][^*]*\*)/)) {
+    const tautan = bagian.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/);
+    if (tautan) wadah.append(Object.assign(el('a', tautan[1]), { href: tautan[2], target: '_blank', rel: 'noopener' }));
+    else if (/^`.+`$/.test(bagian)) wadah.append(el('code', bagian.slice(1, -1)));
+    else if (/^\*\*.+\*\*$/.test(bagian)) wadah.append(el('strong', bagian.slice(2, -2)));
+    else if (/^\*.+\*$/.test(bagian)) wadah.append(el('em', bagian.slice(1, -1)));
+    else if (bagian) wadah.append(bagian);
+  }
+  return wadah;
+}
+
+function susunMarkdown(wadah, teks) {
+  wadah.replaceChildren();
+  wadah.classList.add('md');
+  let kode = null, daftar = null, tabel = null;
+  const tutupKode = () => { wadah.append(kotakKode(kode.bahasa, kode.isi.join('\n'), kode.nama)); kode = null; };
+  for (const mentah of teks.split('\n')) {
+    const baris = mentah.replace(/\r$/, ''), t = baris.trim();
+    const pagar = t.match(/^```\s*([\w+#.-]*)\s*([\w.\/\[\]-]*)/);
+    if (kode) {
+      if (pagar && !pagar[1]) tutupKode(); else kode.isi.push(baris);
+      continue;
+    }
+    if (pagar) { kode = { bahasa: pagar[1], nama: pagar[2], isi: [] }; daftar = tabel = null; continue; }
+    if (/^\|.*\|$/.test(t)) {
+      daftar = null;
+      if (/^[|\s:-]+$/.test(t)) continue;  // garis pemisah judul tabel
+      const sel = t.slice(1, -1).split('|');
+      const jenis = tabel ? 'td' : 'th';
+      if (!tabel) {
+        const gulir = el('div', '');
+        gulir.className = 'md-tabel';
+        gulir.append(tabel = el('table', ''));
+        wadah.append(gulir);
+      }
+      const tr = el('tr', '');
+      tr.append(...sel.map(x => teksKaya(el(jenis, ''), x.trim())));
+      tabel.append(tr);
+      continue;
+    }
+    tabel = null;
+    if (!t) continue;  // baris kosong di antara butir tidak memutus daftar
+    const butir = baris.match(/^(\s*)([-*•]|\d+[.)])\s+(.*)$/);
+    if (butir) {
+      const jenis = /\d/.test(butir[2]) ? 'ol' : 'ul';
+      const menjorok = butir[1].length >= 2;
+      if (!daftar || (!menjorok && daftar.tagName.toLowerCase() !== jenis)) {
+        wadah.append(daftar = el(jenis, ''));
+        if (jenis === 'ol') daftar.start = parseInt(butir[2], 10);
+      }
+      const li = teksKaya(el('li', ''), butir[3]);
+      if (menjorok) li.className = 'anak';
+      daftar.append(li);
+      continue;
+    }
+    daftar = null;
+    const judul = t.match(/^(#{1,4})\s+(.*)$/);
+    if (judul) wadah.append(teksKaya(el(judul[1].length < 3 ? 'h3' : 'h5', ''), judul[2]));
+    else if (/^(-{3,}|\*{3,})$/.test(t)) wadah.append(el('hr', ''));
+    else wadah.append(teksKaya(el('p', ''), t));
+  }
+  if (kode) tutupKode();
+}
+
 function susunJawaban(wadah, teks) {
   let daftar = null;
   wadah.replaceChildren();
@@ -645,7 +711,7 @@ function kolomTanya({ jenis, judul, ringkasan, poin, segmen, topik, kesimpulan, 
       riwayat.push(r);
       const blok = el('div', ''), jawab = el('div', '');
       jawab.className = 'tanya-jawab';
-      susunJawaban(jawab, r.tampil || r.jawab);
+      susunMarkdown(jawab, r.tampil || r.jawab);
       blok.append(el('h4', r.tanya), jawab);
       daftar.append(blok);
       lengkapiHasil(jawab, proyek);
@@ -703,11 +769,11 @@ function kolomTanya({ jenis, judul, ringkasan, poin, segmen, topik, kesimpulan, 
         proyek.set(f.name, { bahasa: f.name.split('.').pop(), isi: (await f.text()).replace(/\r\n/g, '\n') });
       const d = await api('/api/tanya', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: henti?.signal,
-        body: JSON.stringify({ rangkuman, riwayat: riwayat.slice(-4).map(({ tanya, jawab }) => ({ tanya, jawab })), pertanyaan, model: model.nilai, berkas, proyek: [...proyek].map(([nama, f]) => ({ nama, isi: f.isi })) })
+        body: JSON.stringify({ rangkuman, riwayat: riwayat.slice(-8).map(({ tanya, jawab }) => ({ tanya, jawab })), pertanyaan, model: model.nilai, berkas, proyek: [...proyek].map(([nama, f]) => ({ nama, isi: f.isi })) })
       });
       for (const f of d.sumber || []) proyek.set(f.nama, { bahasa: f.nama.split('.').pop(), isi: f.isi.replace(/\r\n/g, '\n') });
       const tampil = bidangAgen ? terapkanJawaban(d.jawaban, proyek) : d.jawaban;
-      susunJawaban(jawab, tampil);
+      (bidangAgen ? susunMarkdown : susunJawaban)(jawab, tampil);
       const dipakai = MODEL_AI[d.model]?.[0] || d.model;
       jawab.append(el('small', d.model === dipilih ? `Dijawab oleh ${dipakai}` : `${MODEL_AI[dipilih][0]} sedang tidak tersedia, dijawab oleh ${dipakai}`));
       riwayat.push({ tanya: pertanyaan, jawab: d.jawaban, tampil });
