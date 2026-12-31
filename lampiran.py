@@ -17,7 +17,7 @@ def _teks(isi):
     return isi.decode("utf-8", "replace")
 
 
-def _isi_zip(data, office):
+def _isi_zip(data, office, sumber):
     """Baca file teks di dalam ZIP/dokumen Office, dengan batas (cegah zip bomb)."""
     hasil, sisa = [], MAKS_TEKS
     with zipfile.ZipFile(io.BytesIO(data)) as z:
@@ -34,12 +34,14 @@ def _isi_zip(data, office):
             if office:
                 teks = re.sub(r"<[^>]+>", " ", re.sub(r"</(w:p|a:p|row|si)>", "\n", teks))
                 teks = re.sub(r"[ \t]+", " ", teks)
+            if not office and len(teks) < sisa:  # hanya file utuh yang boleh ditambal
+                sumber.append({"nama": nama, "isi": teks})
             hasil.append(f"--- {nama} ---\n{teks[:sisa]}")
             sisa -= len(teks)
     return "\n".join(hasil)
 
 
-def jadi_parts(daftar):
+def jadi_parts(daftar, sumber):
     """daftar: [{"nama", "data" (base64)}]. ValueError jika file tidak bisa dibaca."""
     parts = []
     for f in daftar:
@@ -52,7 +54,7 @@ def jadi_parts(daftar):
                 parts.append({"inline_data": {"mime_type": MEDIA[ext], "data": f["data"]}})
                 continue
             if ext in ("zip", "docx", "xlsx", "pptx"):
-                teks = _isi_zip(data, ext != "zip")
+                teks = _isi_zip(data, ext != "zip", sumber)
             else:
                 teks = _teks(data)
         except Exception as e:  # base64/zip rusak atau terenkripsi

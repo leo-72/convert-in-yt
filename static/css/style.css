@@ -753,3 +753,12 @@ button,
 
 /* pesan pengguna di kanan, jawaban AI di kiri */
 #agen-panel .tanya-daftar h4 { width: fit-content; max-width: 80%; margin-left: auto; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid color-mix(in srgb, var(--a) 60%, transparent); background: color-mix(in srgb, var(--a) 30%, var(--panel)); border-radius: 18px 18px 4px 18px; padding: 10px 14px }
+
+/* preview lampiran di kotak input dan riwayat */
+.lampiran figure, .galeri figure { position: relative; margin: 0; width: 120px }
+.lampiran figure > :first-child, .galeri figure > :first-child { display: grid; place-items: center; width: 120px; height: 90px; margin: 0; overflow: hidden; object-fit: cover; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); font-size: 10px }
+.lampiran figure > pre, .galeri figure > pre { display: block; box-sizing: border-box; padding: 6px; text-align: left; white-space: pre-wrap }
+.lampiran figure > audio, .galeri figure > audio { width: 220px }
+figcaption { font-size: .72rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.komposer .lampiran figure button { position: absolute; top: 4px; right: 4px; padding: 2px 7px; background: var(--bg) }
+.galeri { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-bottom: 6px }

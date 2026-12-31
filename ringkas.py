@@ -377,9 +377,20 @@ def tanya(rangkuman, pertanyaan, riwayat, model="", lampiran=()):
     sistem = PROMPT_PERAN if "bidang" in rangkuman else PROMPT_TANYA
     if "bidang" in rangkuman:
         sistem += f"\nBidang fokus: {str(rangkuman['bidang'])[:100]}."
-        sistem += ("\nAplikasi ini bisa membuat file dan ZIP dari blok kode. Jika diminta membuat file, folder, atau ZIP, "
-                   "tulis tiap file LENGKAP dalam blok berpembuka ```bahasa path/nama.ext (contoh ```css aset/style.css). "
-                   "Untuk halaman web, sediakan file HTML agar bisa di-preview.")
+        sistem += ("""
+Aturan kode:
+- Kerjakan HANYA yang diminta. Jangan mengubah desain, teks, warna, struktur, atau bagian lain yang tidak disebut.
+- Jika berkas sudah ada di 'Berkas proyek', JANGAN tulis ulang seluruh file. Kirim hanya bagian yang berubah:
+```ubah path/nama.ext
+<<<<<<< CARI
+(salinan persis baris lama, cukup panjang agar hanya cocok di satu tempat)
+=======
+(baris pengganti)
+>>>>>>> GANTI
+```
+- File baru ditulis LENGKAP dalam blok berpembuka ```bahasa path/nama.ext (contoh ```css aset/style.css). Aplikasi membuat unduhan dan ZIP dari blok ini.
+- Jika diminta memperbaiki kode yang tidak ada di berkas proyek maupun prompt, minta pengguna melampirkannya, jangan mengarang ulang.
+- Untuk halaman web, sediakan file HTML agar bisa di-preview.""")
     isi = json.dumps({"rangkuman": rangkuman, "riwayat": riwayat}, ensure_ascii=False)
     jawaban, dipakai = _panggil_agen(sistem, f"{isi}\n\nPertanyaan: {pertanyaan}",
                                      model if model in LIMIT_MODEL else None, lampiran)

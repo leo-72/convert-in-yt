@@ -499,11 +499,18 @@ def tanya_lanjutan():
                    or sum(len(str(f.get("data") or "")) for f in berkas) > 14 * MB):
         return jsonify(error="Lampiran maksimal 5 file, total 10 MB."), 400
     try:
-        lampiran = jadi_parts(berkas)
+        sumber = []  # file teks dari dalam ZIP, dikembalikan agar bisa ditambal di browser
+        lampiran = jadi_parts(berkas, sumber)
+        proyek = data.get("proyek") or []
+        if proyek and "bidang" in rangkuman:
+            teks = "\n".join(f"--- {p.get('nama')} ---\n{p.get('isi')}" for p in proyek if isinstance(p, dict))
+            if len(teks) > 200_000:
+                return jsonify(error="Berkas proyek terlalu besar. Muat ulang halaman, lalu lampirkan file yang diperlukan saja."), 400
+            lampiran.insert(0, {"text": f"Berkas proyek (versi terkini):\n{teks}"})
     except ValueError as e:
         return jsonify(error=str(e)), 400
     try:
-        return jsonify(**tanya(rangkuman, pertanyaan, lama, str(data.get("model") or ""), lampiran))
+        return jsonify(**tanya(rangkuman, pertanyaan, lama, str(data.get("model") or ""), lampiran), sumber=sumber)
     except GagalRangkum as e:
         app.logger.error("Tanya lanjutan gagal: %s (%s)", e, e.__cause__)
         return jsonify(error=str(e)), 502

@@ -251,27 +251,53 @@ function hitungMundur(wadah, model, panjang) {
   };
 }
 
-// Tombol lampirkan file; mengembalikan fungsi pembaca file (base64) untuk dikirim
-function pasangLampiran(form, bawah) {
+// Kartu preview lampiran: gambar/video/audio/PDF/teks ditampilkan isinya
+function kartuFile(f) {
+  const kartu = el('figure', ''), url = URL.createObjectURL(f);
+  const jenis = f.type.split('/')[0];
+  let isi;
+  if (jenis === 'image') isi = Object.assign(el('img', ''), { src: url, alt: f.name });
+  else if (jenis === 'video' || jenis === 'audio') isi = Object.assign(el(jenis, ''), { src: url, controls: true });
+  else if (f.type === 'application/pdf') isi = Object.assign(el('iframe', ''), { src: url, title: f.name });
+  else if (bisaDibaca(f)) {
+    isi = el('pre', '');
+    f.slice(0, 600).text().then(t => { isi.textContent = t; });
+  } else isi = el('div', '📄');
+  kartu.append(isi, el('figcaption', f.name));
+  return kartu;
+}
+
+const bisaDibaca = f => f.type.startsWith('text/') ||
+  /\.(html?|css|m?jsx?|tsx?|json|php|py|java|c|cpp|h|cs|go|rb|rs|kt|swift|sql|md|txt|csv|xml|yml|yaml|env|sh|vue|svg)$/i.test(f.name);
+
+// Lampiran lewat tombol atau paste; mengembalikan pembaca file untuk dikirim
+function pasangLampiran(form, bawah, input) {
   let file = [];
   const pilih = Object.assign(document.createElement('input'), { type: 'file', multiple: true, hidden: true });
   const tombol = Object.assign(el('button', '📎 File'), { type: 'button', className: 'lampir' });
   const daftar = el('div', '');
   daftar.className = 'lampiran';
   const tampil = () => daftar.replaceChildren(...file.map(f => {
-    const b = Object.assign(el('button', `${f.name} ✕`), { type: 'button', title: 'Hapus lampiran' });
+    const kartu = kartuFile(f);
+    const b = Object.assign(el('button', '✕'), { type: 'button', title: `Hapus ${f.name}` });
     b.onclick = () => { file = file.filter(x => x !== f); tampil(); };
-    return b;
+    kartu.append(b);
+    return kartu;
   }));
-  tombol.onclick = () => pilih.click();
-  pilih.onchange = () => {
-    const baru = [...file, ...pilih.files];
-    pilih.value = '';
+  const tambah = masuk => {
+    const baru = [...file, ...masuk];
     if (baru.length > 5 || baru.reduce((n, f) => n + f.size, 0) > 10 * 1024 * 1024)
-      return daftar.replaceChildren(el('small', 'Maksimal 5 file, total 10 MB.'));
+      return daftar.append(el('small', 'Maksimal 5 file, total 10 MB.'));
     file = baru;
     tampil();
   };
+  tombol.onclick = () => pilih.click();
+  pilih.onchange = () => { tambah(pilih.files); pilih.value = ''; };
+  input.addEventListener('paste', e => {
+    if (!e.clipboardData.files.length) return;  // teks biasa ditempel seperti umumnya
+    e.preventDefault();
+    tambah(e.clipboardData.files);
+  });
   form.prepend(daftar);
   bawah.prepend(tombol, pilih);
   const baca = () => Promise.all(file.map(f => new Promise((ok, gagal) => {
@@ -280,8 +306,47 @@ function pasangLampiran(form, bawah) {
     r.onerror = () => gagal(new Error(`Gagal membaca ${f.name}`));
     r.readAsDataURL(f);
   })));
+  baca.ambil = () => [...file];
   baca.kosongkan = () => { file = []; tampil(); };
   return baca;
+}
+
+// Terapkan blok ```ubah ke berkas proyek, sehingga bagian lain dijamin tidak berubah
+function terapkanJawaban(teks, proyek) {
+  const diubah = new Set();
+  const posisi = (isi, cari) => {
+    const i = isi.indexOf(cari);
+    if (i >= 0) return isi.indexOf(cari, i + 1) < 0 ? [i, i + cari.length] : null;
+    // cadangan: abaikan perbedaan indentasi, tetapi harus cocok di satu tempat saja
+    const a = isi.split('\n'), c = cari.split('\n').map(x => x.trim());
+    const temu = a.map((_, n) => n).filter(n => c.every((x, k) => a[n + k]?.trim() === x));
+    if (temu.length !== 1) return null;
+    const awal = a.slice(0, temu[0]).join('\n').length + (temu[0] ? 1 : 0);
+    return [awal, awal + a.slice(temu[0], temu[0] + c.length).join('\n').length];
+  };
+  let hasil = teks.replace(/\r\n/g, '\n').replace(/^```([\w+#-]*)[ \t]+([\w.\/\[\]-]+)[ \t]*\n([\s\S]*?)^```[ \t]*$/gm, (blok, bahasa, nama, isi) => {
+    if (bahasa !== 'ubah') {
+      proyek.set(nama, { bahasa, isi: isi.replace(/\n$/, '') });
+      return blok;
+    }
+    const lama = proyek.get(nama);
+    const pasangan = [...isi.matchAll(/<{7} CARI\n([\s\S]*?)\n={7}\n([\s\S]*?)>{7} GANTI/g)];
+    let baru = lama?.isi, gagal = !lama || !pasangan.length;
+    for (const [, cari, ganti] of pasangan) {
+      const p = !gagal && posisi(baru, cari);
+      if (!p) { gagal = true; break; }
+      baru = baru.slice(0, p[0]) + ganti.replace(/\n$/, '') + baru.slice(p[1]);
+    }
+    if (gagal) return `⚠️ Perubahan pada ${nama} tidak bisa diterapkan otomatis. Ganti manual:\n${blok}`;
+    proyek.set(nama, { ...lama, isi: baru });
+    diubah.add(nama);
+    return `✏️ ${nama}: ${pasangan.length} bagian diubah, bagian lain tetap.`;
+  });
+  for (const nama of diubah) {
+    const f = proyek.get(nama);
+    hasil += `\n\n\`\`\`${f.bahasa || 'teks'} ${nama}\n${f.isi}\n\`\`\``;
+  }
+  return hasil;
 }
 
 function unduh(nama, blob) {
@@ -311,7 +376,7 @@ function buatZip(files) {
 }
 
 // Tambah tombol unduh per file, unduh ZIP, dan preview HTML di samping kode
-function lengkapiHasil(jawab) {
+function lengkapiHasil(jawab, proyek) {
   const akhiran = { javascript: 'js', python: 'py', markdown: 'md', bash: 'sh', text: 'txt', teks: 'txt' };
   const kotak = [...jawab.querySelectorAll('.kode-kotak')];
   const files = kotak.map((k, i) => {
@@ -324,6 +389,10 @@ function lengkapiHasil(jawab) {
     k.firstChild.append(b);
     return f;
   });
+  // preview & ZIP memakai seluruh proyek, termasuk file yang tidak diubah
+  if (files.length) for (const [nama, f] of proyek) {
+    if (!files.some(x => x.nama === nama)) files.push({ ...f, nama, bernama: true });
+  }
   const untukZip = files.some(f => f.bernama) ? files.filter(f => f.bernama) : files;
   if (untukZip.length === 1 && untukZip[0].bernama) {
     const [f] = untukZip, nama = f.nama.split('/').pop();
@@ -493,7 +562,7 @@ function pemilihModel(bidang) {
 function kolomTanya({ jenis, judul, ringkasan, poin, segmen, topik, kesimpulan, catatan }, bidangAgen) {
   const rangkuman = bidangAgen ? { bidang: BIDANG[bidangAgen][0] } : { judul, ringkasan, poin, segmen, topik, kesimpulan, catatan };
   const bidang = bidangAgen || bidangVideo({ jenis, judul, ringkasan, poin, topik });
-  const riwayat = [];
+  const riwayat = [], proyek = new Map();
   const kotak = Object.assign(document.createElement('section'), { className: 'tanya' });
   const daftar = Object.assign(document.createElement('div'), { className: 'tanya-daftar' });
   daftar.setAttribute('aria-live', 'polite');
@@ -513,7 +582,7 @@ function kolomTanya({ jenis, judul, ringkasan, poin, segmen, topik, kesimpulan, 
   const bawah = el('div', '');
   bawah.append(model, tombol);
   form.append(input, bawah);
-  const lampiran = bidangAgen ? pasangLampiran(form, bawah) : null;
+  const lampiran = bidangAgen ? pasangLampiran(form, bawah, input) : null;
   kotak.append(el('h3', bidangAgen ? `Chat AI · ${BIDANG[bidang][0]}` : 'Tanya lebih detail'), daftar, form);
   if (!bidangAgen) kotak.insertBefore(el('small', `Daftar model disesuaikan dengan isi video: ${BIDANG[bidang][0]}.`), form);
 
@@ -544,23 +613,33 @@ function kolomTanya({ jenis, judul, ringkasan, poin, segmen, topik, kesimpulan, 
     const jawab = el('div', 'Mencari jawaban…');
     jawab.className = 'tanya-jawab';
     const blok = el('div', '');
+    const terlampir = lampiran ? lampiran.ambil() : [];
+    if (terlampir.length) {
+      const galeri = el('div', '');
+      galeri.className = 'galeri';
+      galeri.append(...terlampir.map(kartuFile));
+      blok.append(galeri);
+    }
     blok.append(el('h4', pertanyaan), jawab);
     daftar.append(blok);
     const waktu = bidangAgen ? hitungMundur(jawab, dipilih, pertanyaan.length) : null;
     try {
       const berkas = lampiran ? await lampiran() : [];
       waktu?.lampiran(berkas);
+      for (const f of terlampir.filter(bisaDibaca))
+        proyek.set(f.name, { bahasa: f.name.split('.').pop(), isi: (await f.text()).replace(/\r\n/g, '\n') });
       const d = await api('/api/tanya', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rangkuman, riwayat, pertanyaan, model: model.nilai, berkas })
+        body: JSON.stringify({ rangkuman, riwayat, pertanyaan, model: model.nilai, berkas, proyek: [...proyek].map(([nama, f]) => ({ nama, isi: f.isi })) })
       });
-      susunJawaban(jawab, d.jawaban);
+      for (const f of d.sumber || []) proyek.set(f.nama, { bahasa: f.nama.split('.').pop(), isi: f.isi.replace(/\r\n/g, '\n') });
+      susunJawaban(jawab, bidangAgen ? terapkanJawaban(d.jawaban, proyek) : d.jawaban);
       const dipakai = MODEL_AI[d.model]?.[0] || d.model;
       jawab.append(el('small', d.model === dipilih ? `Dijawab oleh ${dipakai}` : `${MODEL_AI[dipilih][0]} sedang tidak tersedia, dijawab oleh ${dipakai}`));
       riwayat.push({ tanya: pertanyaan, jawab: d.jawaban });
       if (bidangAgen) {
         jawab.append(el('small', ` · selesai dalam ${waktu.selesai(d.model)} detik`));
-        lengkapiHasil(jawab);
+        lengkapiHasil(jawab, proyek);
         lampiran.kosongkan();
       }
     } catch (err) {
