@@ -1038,6 +1038,17 @@ const tombolBidang = Object.entries(BIDANG).map(([kunci, [nama]]) => {
 });
 $('agen-bidang').append(...tombolBidang);
 $('agen-baru').onclick = () => chatBaru();
+// sembunyikan/tampilkan riwayat; pilihannya diingat
+function lipatRiwayat(lipat) {
+  $('agen-panel').classList.toggle('lipat', lipat);
+  $('agen-lipat').textContent = lipat ? '☰ Tampilkan riwayat' : '☰ Sembunyikan riwayat';
+  $('agen-lipat').setAttribute('aria-expanded', !lipat);
+  try { localStorage.setItem('agen-lipat', lipat ? '1' : ''); } catch {}
+}
+$('agen-lipat').onclick = () => lipatRiwayat(!$('agen-panel').classList.contains('lipat'));
+let terlipat = false;
+try { terlipat = !!localStorage.getItem('agen-lipat'); } catch {}
+lipatRiwayat(terlipat);
 chatBaru();
 
 // Perkiraan kuota Gemini, diperbarui saat tab dibuka dan berkala

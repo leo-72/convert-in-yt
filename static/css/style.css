@@ -819,3 +819,12 @@ main:has(#agen-panel:not([hidden])) { width: min(1200px, 100%) }
   #agen-panel:not([hidden]) { grid-template-columns: minmax(0, 1fr) }
   #agen-riwayat { max-height: 130px }
 }
+
+/* kotak riwayat chat yang bisa disembunyikan */
+.agen-sisi { position: sticky; top: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 18px; background: var(--bg) }
+#agen-riwayat { padding-top: 12px; border-top: 1px solid var(--line) }
+#agen-panel.lipat:not([hidden]) { grid-template-columns: minmax(0, 1fr) }
+#agen-panel.lipat .agen-sisi { display: none }
+#agen-lipat { display: block; margin-bottom: 14px; padding: 6px 12px; font-size: .8rem }
+@media (max-width: 760px) { .agen-sisi { position: static } }
+#agen-panel #agen-lipat { width: fit-content; justify-self: start }
